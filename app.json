@@ -11,7 +11,11 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.example.lingua",
-      "icon": "./assets/icon.png"
+      "icon": "./assets/icon.png",
+      "infoPlist": {
+        "NSSpeechRecognitionUsageDescription": "Lingua turns your speech into text to score your pronunciation.",
+        "NSMicrophoneUsageDescription": "Lingua uses the microphone so you can practise speaking and get a pronunciation score."
+      }
     },
     "android": {
       "package": "com.example.lingua",
@@ -21,7 +25,11 @@
         "backgroundImage": "./assets/adaptive-icon-bg.png",
         "monochromeImage": "./assets/adaptive-icon-mono.png",
         "backgroundColor": "#7B61F0"
-      }
+      },
+      "permissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -53,6 +61,12 @@
       ],
       "expo-audio",
       "expo-asset"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "5ea1c4e6-5b32-4155-ab3d-597f47c04b8f"
+      }
+    },
+    "owner": "drsutar08"
   }
 }
