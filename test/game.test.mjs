@@ -6,7 +6,7 @@ import {
   DAY, MAX_HEARTS, REFILL_MS, MAX_FREEZES, QUEST_XP,
   dayKey, heartsNow, loseHeart, gainHeart, applyStreak, practiced,
   xpForLevel, levelOf, addXp, questsFor, questDef, ensureQuests, bump,
-  ACHIEVEMENTS, checkAchievements, cardKey, addCard, grade, dueCards, nextDue,
+  ACHIEVEMENTS, checkAchievements, cardKey, addCard, grade, dueCards, nextDue, addCustomWord, removeCustomWord,
 } from '../src/game.js';
 
 const MIN = 60 * 1000;
@@ -435,5 +435,39 @@ describe('spaced repetition', () => {
   test('nextDue gives the earliest due time, or Infinity with no cards', () => {
     assert.equal(nextDue(state({ srs: { a: { due: NOW + 5 * MIN }, b: { due: NOW + MIN } } })), NOW + MIN);
     assert.equal(nextDue(state()), Infinity);
+  });
+});
+
+describe('your own words', () => {
+  test('an added word joins the vocabulary and is due for review straight away', () => {
+    const s = state({ vocab: [] });
+    assert.equal(addCustomWord(s, 'es', '  la  biblioteca ', ' the library '), 'added');
+    assert.deepEqual(s.vocab, [['la biblioteca', 'the library']]);
+    assert.equal(dueCards(s).length, 1);
+    assert.equal(s.srs[cardKey('es', 'la biblioteca')].custom, true);
+  });
+  test('it does not count toward word totals or the daily goal', () => {
+    const s = state({ vocab: [], goalWords: 0 });
+    addCustomWord(s, 'es', 'mesa', 'table');
+    assert.equal(s.wordsTotal, 0);
+    assert.equal(s.goalWords, 0);
+  });
+  test('rejects empty, over-long and duplicate entries', () => {
+    const s = state({ vocab: [] });
+    assert.equal(addCustomWord(s, 'es', '', 'x'), 'invalid');
+    assert.equal(addCustomWord(s, 'es', 'x', '   '), 'invalid');
+    assert.equal(addCustomWord(s, 'es', 'a'.repeat(41), 'x'), 'invalid');
+    assert.equal(addCustomWord(s, 'es', 'mesa', 'table'), 'added');
+    assert.equal(addCustomWord(s, 'es', 'mesa', 'desk'), 'exists');
+    assert.equal(s.vocab.length, 1);
+  });
+  test('only words you added can be removed', () => {
+    const s = state({ vocab: [['hola', 'hello']] });
+    addCard(s, 'es', 'hola', 'hello');
+    addCustomWord(s, 'es', 'mesa', 'table');
+    assert.equal(removeCustomWord(s, cardKey('es', 'hola')), false);
+    assert.equal(removeCustomWord(s, cardKey('es', 'mesa')), true);
+    assert.deepEqual(s.vocab, [['hola', 'hello']]);
+    assert.equal(s.srs[cardKey('es', 'mesa')], undefined);
   });
 });

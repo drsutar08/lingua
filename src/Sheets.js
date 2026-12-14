@@ -9,7 +9,7 @@ import { DEMO, useAuth } from './auth';
 import { usePrefs } from './prefs';
 import { LANGS, coursePct } from './data';
 import TipCard from './TipCard';
-import { ACHIEVEMENTS, MAX_FREEZES, MAX_HEARTS, dueCards, heartsNow } from './game';
+import { ACHIEVEMENTS, MAX_FREEZES, MAX_HEARTS, MAX_MEANING, MAX_WORD, cardKey, dueCards, heartsNow } from './game';
 import { remindersSupported, requestPermission } from './reminders';
 import { tutorUrl } from './TutorScreen';
 import { F, useT } from './theme';
@@ -395,6 +395,79 @@ function ListSheet({ title, sub, rows, onClose }) {
   );
 }
 
+// Saved words, plus a form to add your own. Added words join the review queue right away.
+function Vocabulary({ onClose }) {
+  const T = useT();
+  const { S, addWord, removeWord } = useStore();
+  const ui = useUI();
+  const [adding, setAdding] = useState(false);
+  const [lang, setLang] = useState(S.courses[0].id);
+  const [word, setWord] = useState('');
+  const [meaning, setMeaning] = useState('');
+  const [err, setErr] = useState(null);
+  const own = {};
+  for (const [k, c] of Object.entries(S.srs)) if (c.custom) own[`${c.w}|${c.m}`] = k;
+  const field = { fontFamily: F.r, fontSize: 15, color: T.ink, backgroundColor: T.surface, borderRadius: 12, borderWidth: 1.5, borderColor: T.line, paddingVertical: 11, paddingHorizontal: 14, outlineStyle: 'none' };
+
+  const save = () => {
+    const w = word.trim().replace(/\s+/g, ' ');
+    const m = meaning.trim().replace(/\s+/g, ' ');
+    if (!w || !m) return setErr('Enter the word and its meaning.');
+    if (S.srs[cardKey(lang, w)]) return setErr('You already have that word.');
+    addWord(lang, w, m);
+    setWord(''); setMeaning(''); setErr(null);
+    ui.toast(`Added ${w}. It is ready to review.`);
+  };
+
+  return (
+    <Sheet title="My vocabulary" onClose={onClose}>
+      <Txt size={13.5} color={T.muted}>{S.vocab.length} saved words and phrases</Txt>
+      {adding ? (
+        <View style={{ gap: 10 }}>
+          {S.courses.length > 1 ? (
+            <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+              {S.courses.map((c) => (
+                <Pressable key={c.id} onPress={() => setLang(c.id)} accessibilityRole="button" accessibilityState={{ selected: lang === c.id }}
+                  accessibilityLabel={LANGS[c.id].name}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 99, borderWidth: 1.5, borderColor: lang === c.id ? T.accent : T.line, backgroundColor: lang === c.id ? T.accentSoft : T.surface }}>
+                  <Flag id={c.id} size={18} /><Txt size={13} w="sb">{LANGS[c.id].name}</Txt>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+          <TextInput value={word} onChangeText={setWord} maxLength={MAX_WORD} placeholder={`Word or phrase in ${LANGS[lang].name}`} placeholderTextColor={T.muted} accessibilityLabel="Word or phrase" autoCapitalize="none" style={field} />
+          <TextInput value={meaning} onChangeText={setMeaning} maxLength={MAX_MEANING} placeholder="Meaning in English" placeholderTextColor={T.muted} accessibilityLabel="Meaning in English" onSubmitEditing={save} style={field} />
+          {err ? <Txt size={13} color={T.bad}>{err}</Txt> : null}
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <View style={{ flex: 1 }}><Button title="Done" variant="ghost" onPress={() => { setAdding(false); setErr(null); }} /></View>
+            <View style={{ flex: 1 }}><Button title="Add word" onPress={save} /></View>
+          </View>
+        </View>
+      ) : (
+        <View style={{ flexDirection: 'row' }}><Button title="+ Add your own word" onPress={() => setAdding(true)} /></View>
+      )}
+      <ScrollView>
+        {S.vocab.map(([a, b], i) => {
+          const key = own[`${a}|${b}`];
+          return (
+            <View key={`${a}-${i}`} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: T.line }}>
+              <Txt style={{ flexShrink: 1 }}>{a}</Txt>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 }}>
+                <Txt color={T.muted} style={{ textAlign: 'right', flexShrink: 1 }}>{b}</Txt>
+                {key ? (
+                  <Pressable onPress={() => removeWord(key)} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Remove ${a}`}>
+                    <Txt color={T.muted} size={18}>×</Txt>
+                  </Pressable>
+                ) : null}
+              </View>
+            </View>
+          );
+        })}
+      </ScrollView>
+    </Sheet>
+  );
+}
+
 function EditProfile({ onClose }) {
   const T = useT();
   const { S, saveProfile } = useStore();
@@ -430,7 +503,7 @@ export default function Sheets({ name, arg, onClose }) {
   if (name === 'streak') return <Streak onClose={onClose} />;
   if (name === 'addCourse') return <AddCourse id={arg} onClose={onClose} />;
   if (name === 'achievements') return <Achievements onClose={onClose} />;
-  if (name === 'vocab') return <ListSheet title="My vocabulary" sub={`${S.vocab.length} saved words and phrases`} rows={S.vocab} onClose={onClose} />;
+  if (name === 'vocab') return <Vocabulary onClose={onClose} />;
   if (name === 'saved') return <ListSheet title="Saved lessons" rows={S.saved.map((s) => [s, 'Saved'])} onClose={onClose} />;
   return null;
 }

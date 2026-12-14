@@ -4,7 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { dayKey, freshState, migrate, seed } from './data';
 import { DEMO, dataKey } from './auth';
 import {
-  addCard, addXp, applyStreak, bump, checkAchievements, ensureQuests, gainHeart, grade, loseHeart, practiced,
+  addCard, addCustomWord, addXp, applyStreak, bump, checkAchievements, ensureQuests, gainHeart, grade, loseHeart, practiced, removeCustomWord,
 } from './game';
 
 const StoreCtx = createContext(null);
@@ -88,6 +88,8 @@ export function StoreProvider({ user, children }) {
       saveProfile: (name) => update((s) => { s.name = name; }),
       reset: () => setS((p) => (user === DEMO.email ? seed() : freshState(p.name, user))),
       loseHeart: () => update(loseHeart),
+      addWord: (lang, w, m) => update((s) => { addCustomWord(s, lang, w, m); }),
+      removeWord: (key) => update((s) => { removeCustomWord(s, key); }),
       dismissCelebrate: () => update((s) => { s.celebrate.shift(); }),
       clearNotice: () => setNotice(null),
 

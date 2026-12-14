@@ -172,6 +172,33 @@ export function addCard(s, lang, w, m) {
   return true;
 }
 
+export const MAX_WORD = 40;
+export const MAX_MEANING = 60;
+
+// A learner's own word: goes into the vocabulary list and the review queue, due right away.
+// It does not count toward the daily word goal or the word achievements (those are for course words).
+// Returns 'added', 'exists' or 'invalid'.
+export function addCustomWord(s, lang, word, meaning) {
+  const w = String(word || '').trim().replace(/\s+/g, ' ');
+  const m = String(meaning || '').trim().replace(/\s+/g, ' ');
+  if (!w || !m || w.length > MAX_WORD || m.length > MAX_MEANING) return 'invalid';
+  if (!addCard(s, lang, w, m)) return 'exists';
+  s.srs[cardKey(lang, w)].custom = true;
+  s.srs[cardKey(lang, w)].due = Date.now();
+  s.vocab.unshift([w, m]);
+  return 'added';
+}
+
+// Remove a word the learner added. Course words are never removed.
+export function removeCustomWord(s, key) {
+  const c = s.srs[key];
+  if (!c || !c.custom) return false;
+  delete s.srs[key];
+  const i = s.vocab.findIndex(([w, m]) => w === c.w && m === c.m);
+  if (i >= 0) s.vocab.splice(i, 1);
+  return true;
+}
+
 export function grade(s, key, ok) {
   const c = s.srs[key];
   if (!c) return;
