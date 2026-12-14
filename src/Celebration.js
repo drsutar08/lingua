@@ -43,6 +43,7 @@ function content(item) {
     return { kicker: 'Achievement unlocked', title: a.label, body: a.desc, icon: a.icon, colors: a.colors };
   }
   if (item.type === 'level') return { kicker: 'Level up!', title: `Level ${item.level}`, body: 'Your XP is adding up. Keep going!', icon: 'bolt', colors: ['#FDE68A', '#D97706'] };
+  if (item.type === 'rescue') return { kicker: 'Streak rescued!', title: `${item.streak}-day streak is back`, body: 'You earned it back. Keep it going tomorrow!', icon: 'flame', colors: ['#FDBA74', '#EA580C'] };
   if (item.type === 'freeze') return { kicker: `${item.streak}-day streak!`, title: 'Streak freeze earned', body: 'If you miss a day, a freeze keeps your streak safe.', icon: 'drop', colors: ['#7DD3FC', '#2563EB'] };
   return {
     kicker: 'Daily quests complete',

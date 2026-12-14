@@ -23,6 +23,7 @@ const base = () => ({
   hearts: { n: 5, ts: Date.now() }, freezes: 0, quests: null,
   stats: { perfect: 0, speakPass: 0, reviews: 0, matches: 0, maxStreak: 0 },
   earned: {}, celebrate: [],
+  rescue: null, lastRescue: null, // streak rescue offer and the day it was last used (see game.js)
   social: null, // friends league login: { id, secret, code, name }, or null if not joined
   gender: null, // 'f' | 'm' | 'x' (prefer not to say: masculine forms). Picks word forms in some languages.
 });

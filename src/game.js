@@ -41,9 +41,33 @@ export function gainHeart(s, k = 1) {
 /* ---------- Streak + freezes ---------- */
 export const MAX_FREEZES = 2;
 
+// Streak rescue: when a streak of 3+ days ends after missing up to 3 days, you can get it back by earning
+// RESCUE_XP more XP the same day. Once every 14 days.
+export const RESCUE_XP = 50;
+export const RESCUE_MIN_STREAK = 3;
+export const RESCUE_MAX_MISSED = 3;
+export const RESCUE_COOLDOWN_DAYS = 14;
+
+// Restore the streak once the rescue XP is earned. Returns true when it was restored.
+export function checkRescue(s) {
+  const r = s.rescue;
+  const today = dayKey(0);
+  if (!r) return false;
+  if (r.day !== today) { s.rescue = null; return false; }
+  if ((s.xp[today] || 0) < r.target) return false;
+  practiced(s); // today counts, so the restored streak includes it
+  s.streak = r.streak + 1;
+  s.stats.maxStreak = Math.max(s.stats.maxStreak || 0, s.streak);
+  s.lastRescue = today;
+  s.rescue = null;
+  s.celebrate.push({ type: 'rescue', streak: s.streak });
+  return true;
+}
+
 // Run when the app opens: use freezes for missed days, or reset the streak
 export function applyStreak(s) {
   const today = dayKey(0);
+  if (s.rescue && s.rescue.day !== today) s.rescue = null; // yesterday's offer has expired
   if (!s.lastDay || !s.streak) return null;
   const missed = daysBetween(s.lastDay, today) - 1;
   if (missed <= 0) return null;
@@ -54,6 +78,11 @@ export function applyStreak(s) {
   }
   const lost = s.streak;
   s.streak = 0;
+  const cooled = !s.lastRescue || daysBetween(s.lastRescue, today) >= RESCUE_COOLDOWN_DAYS;
+  if (lost >= RESCUE_MIN_STREAK && missed <= RESCUE_MAX_MISSED && cooled) {
+    s.rescue = { streak: lost, day: today, target: (s.xp[today] || 0) + RESCUE_XP };
+    return `Your ${lost}-day streak ended. Earn ${RESCUE_XP} XP today to get it back!`;
+  }
   return `Your ${lost}-day streak ended. Start a new one today!`;
 }
 

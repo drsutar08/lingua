@@ -6,7 +6,7 @@ import { Icon } from '../icons';
 import { Girl } from '../illustrations';
 import { PathUnits } from '../CourseMap';
 import { LANGS, TOTAL_LESSONS, WORDS, coursePct, lessonName } from '../data';
-import { QUEST_XP, dueCards, heartsNow, questDef } from '../game';
+import { QUEST_XP, RESCUE_XP, dayKey, dueCards, heartsNow, questDef } from '../game';
 import { useStore, useUI } from '../store';
 import { Panel, Pill, Ring, SectionTitle } from '../ui';
 import { shadow, tint, useT } from '../theme';
@@ -33,6 +33,8 @@ export default function LearnScreen() {
   const due = dueCards(S).length;
   const goalPct = Math.min(100, Math.round((S.goalWords / S.goal) * 100));
   const questsDone = S.quests.list.filter((q) => q.done).length;
+  const rescue = S.rescue && S.rescue.day === dayKey(0) ? S.rescue : null;
+  const rescueLeft = rescue ? Math.max(0, rescue.target - (S.xp[dayKey(0)] || 0)) : 0;
 
   return (
     <ScrollView contentContainerStyle={screen.content} showsVerticalScrollIndicator={false}>
@@ -56,6 +58,17 @@ export default function LearnScreen() {
         <Txt w="xb" size={26} accessibilityRole="header" style={{ letterSpacing: -0.4 }}>Hello, {S.name.split(' ')[0]}! 👋</Txt>
         <Txt size={13.5} color={T.muted} style={{ marginTop: 2 }}>Ready for today’s lesson?</Txt>
       </View>
+
+      {rescue ? (
+        <Panel style={{ padding: 14, gap: 8, borderColor: T.bad }} accessibilityLabel={`Rescue your ${rescue.streak} day streak. Earn ${rescueLeft} more XP today.`}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Icon name="flame" size={18} color={T.bad} />
+            <Txt w="b" size={14.5}>Rescue your {rescue.streak}-day streak</Txt>
+          </View>
+          <Txt size={13} color={T.muted}>Earn {rescueLeft} more XP today to get it back. Any lesson or review counts.</Txt>
+          <PBar pct={((RESCUE_XP - rescueLeft) / RESCUE_XP) * 100} height={8} />
+        </Panel>
+      ) : null}
 
       {/* Current unit, with the mascot from the design */}
       <View style={{ marginTop: 6 }}>

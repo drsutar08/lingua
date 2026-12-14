@@ -4,7 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { dayKey, freshState, migrate, seed } from './data';
 import { DEMO, dataKey } from './auth';
 import {
-  addCard, addCustomWord, addXp, applyStreak, bump, checkAchievements, ensureQuests, gainHeart, grade, loseHeart, practiced, removeCustomWord,
+  addCard, addCustomWord, addXp, applyStreak, bump, checkAchievements, checkRescue, ensureQuests, gainHeart, grade, loseHeart, practiced, removeCustomWord,
 } from './game';
 
 const StoreCtx = createContext(null);
@@ -59,7 +59,7 @@ export function StoreProvider({ user, children }) {
 
   const actions = useMemo(() => {
     // Every change goes through here: run the change, then award any achievements it unlocked
-    const update = (fn) => setS((p) => { const n = clone(p); fn(n); checkAchievements(n); return n; });
+    const update = (fn) => setS((p) => { const n = clone(p); fn(n); checkRescue(n); checkAchievements(n); return n; });
 
     const learn = (s, lang, words) => {
       let fresh = 0;

@@ -7,6 +7,7 @@ import {
   dayKey, heartsNow, loseHeart, gainHeart, applyStreak, practiced,
   xpForLevel, levelOf, addXp, questsFor, questDef, ensureQuests, bump,
   ACHIEVEMENTS, checkAchievements, cardKey, addCard, grade, dueCards, nextDue, addCustomWord, removeCustomWord,
+  RESCUE_XP, checkRescue,
 } from '../src/game.js';
 
 const MIN = 60 * 1000;
@@ -469,5 +470,57 @@ describe('your own words', () => {
     assert.equal(removeCustomWord(s, cardKey('es', 'mesa')), true);
     assert.deepEqual(s.vocab, [['hola', 'hello']]);
     assert.equal(s.srs[cardKey('es', 'mesa')], undefined);
+  });
+});
+
+describe('streak rescue', () => {
+  const lost = (over = {}) => state({ streak: 12, lastDay: '2026-03-08', freezes: 0, xp: {}, ...over }); // missed 1 day
+
+  test('a lost streak of 3+ days offers a rescue worth RESCUE_XP more XP today', () => {
+    const s = lost({ xp: { [TODAY]: 10 } });
+    assert.match(applyStreak(s), /Earn 50 XP today/);
+    assert.equal(s.streak, 0);
+    assert.deepEqual(s.rescue, { streak: 12, day: TODAY, target: 10 + RESCUE_XP });
+  });
+  test('earning the XP restores the streak, counting today', () => {
+    const s = lost();
+    applyStreak(s);
+    s.xp[TODAY] = RESCUE_XP - 1;
+    assert.equal(checkRescue(s), false);
+    assert.equal(s.streak, 0);
+    s.xp[TODAY] = RESCUE_XP;
+    assert.equal(checkRescue(s), true);
+    assert.equal(s.streak, 13);
+    assert.equal(s.lastDay, TODAY);
+    assert.equal(s.rescue, null);
+    assert.equal(s.lastRescue, TODAY);
+    assert.deepEqual(s.celebrate.at(-1), { type: 'rescue', streak: 13 });
+    assert.equal(s.stats.maxStreak, 13);
+  });
+  test('the offer expires the next day', () => {
+    const s = lost();
+    applyStreak(s);
+    setNow(NOW + DAY);
+    assert.equal(applyStreak(s), null);
+    assert.equal(s.rescue, null);
+    s.xp[dayKey(0)] = 500;
+    assert.equal(checkRescue(s), false);
+  });
+  test('short streaks, long gaps and a recent rescue just end the streak', () => {
+    const short = lost({ streak: 2 });
+    assert.match(applyStreak(short), /Start a new one/);
+    assert.equal(short.rescue, undefined);
+    const gap = lost({ lastDay: '2026-03-05' }); // missed 4 days
+    assert.match(applyStreak(gap), /Start a new one/);
+    assert.equal(gap.rescue, undefined);
+    const recent = lost({ lastRescue: '2026-03-01' }); // 9 days ago
+    assert.match(applyStreak(recent), /Start a new one/);
+    const ok = lost({ lastRescue: '2026-02-24' }); // 14 days ago
+    assert.match(applyStreak(ok), /Earn 50 XP/);
+  });
+  test('freezes still come first, so no rescue is offered when a freeze covers the gap', () => {
+    const s = lost({ freezes: 1 });
+    assert.match(applyStreak(s), /Streak freeze used/);
+    assert.equal(s.rescue, undefined);
   });
 });
