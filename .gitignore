@@ -32,3 +32,4 @@ Thumbs.db
 
 # Friends and leagues data (created by server/social.mjs)
 server/data/
+reports.csv

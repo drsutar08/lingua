@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Animated, Easing, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { hasClips, speak, stopSpeech } from './audio';
 import { Button, IconButton, PBar, Txt } from './components';
@@ -15,6 +15,7 @@ import { usePrefs, useReducedMotion } from './prefs';
 import { romanOf, tipFor } from './guides';
 import TipCard from './TipCard';
 import { fx } from './fx';
+import { REASONS, describeItem, sendReport } from './report';
 import { hasVoice, missingVoiceText } from './voices';
 import { F, shadow, useT } from './theme';
 
@@ -100,6 +101,45 @@ function buildItems({ S, id, idx, mode, unit, variant, all }) {
   return buildUnitLesson(id, unit ?? 0, 0);
 }
 
+// Report a content problem with the exercise on screen
+function ReportPanel({ item, lang, unit, mode, prefs, onClose }) {
+  const T = useT();
+  const insets = useSafeAreaInsets();
+  const [reason, setReason] = useState(null);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const send = async () => {
+    setBusy(true);
+    const status = await sendReport(prefs, { lang, unit: Number.isInteger(unit) ? unit : null, mode, type: item.t, reason, note, context: describeItem(item) });
+    onClose(status === 'sent' ? 'Thanks, we’ll check it' : 'Saved. It will be sent when the server is reachable');
+  };
+  return (
+    <Modal transparent animationType="fade" visible onRequestClose={() => onClose()} statusBarTranslucent>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+        <Pressable style={{ flex: 1, backgroundColor: T.scrim }} onPress={() => onClose()} accessibilityLabel="Close" />
+        <View accessibilityViewIsModal style={{ backgroundColor: T.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: 24 + insets.bottom, gap: 14 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Txt w="b" size={18} accessibilityRole="header">Report a problem</Txt>
+            <IconButton name="close" label="Close" onPress={() => onClose()} />
+          </View>
+          <Txt size={13} color={T.muted}>What is wrong with this exercise? Your report includes the exercise text, not your name or account.</Txt>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }} accessibilityRole="radiogroup" accessibilityLabel="What is wrong">
+            {REASONS.map(([v, text]) => (
+              <Pressable key={v} onPress={() => setReason(v)} accessibilityRole="radio" accessibilityState={{ selected: reason === v }}
+                style={{ paddingVertical: 8, paddingHorizontal: 13, borderRadius: 99, borderWidth: 1.5, borderColor: reason === v ? T.accent : T.line, backgroundColor: reason === v ? T.accentSoft : T.surface }}>
+                <Txt w="sb" size={13}>{text}</Txt>
+              </Pressable>
+            ))}
+          </View>
+          <TextInput value={note} onChangeText={setNote} maxLength={300} multiline placeholder="What should it say? (optional)" placeholderTextColor={T.muted} accessibilityLabel="Note"
+            style={{ fontFamily: F.r, fontSize: 15, color: T.ink, backgroundColor: T.surface, borderRadius: 12, borderWidth: 1.5, borderColor: T.line, paddingVertical: 11, paddingHorizontal: 14, minHeight: 64, textAlignVertical: 'top', outlineStyle: 'none' }} />
+          <View style={{ flexDirection: 'row' }}><Button title={busy ? 'Sending…' : 'Send report'} disabled={!reason || busy} onPress={send} /></View>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
 export default function LessonScreen({ id, idx, mode, title, unit, variant, all, onClose }) {
   const T = useT();
   const insets = useSafeAreaInsets();
@@ -132,6 +172,7 @@ export default function LessonScreen({ id, idx, mode, title, unit, variant, all,
   const listening = useRef(null);
   const timer = useRef(null);
   const [noVoice, setNoVoice] = useState(null);
+  const [reporting, setReporting] = useState(false);
 
   const lang = item?.lang || id;
   const { prefs } = usePrefs();
@@ -531,6 +572,11 @@ export default function LessonScreen({ id, idx, mode, title, unit, variant, all,
         <Txt w="b" size={15} accessibilityRole="header" numberOfLines={1} style={{ flexShrink: 1 }}>{heading}</Txt>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, minWidth: 40, justifyContent: 'flex-end' }}
           accessibilityLabel={usesHearts ? `${hearts} hearts left` : undefined}>
+          {item ? (
+            <Pressable onPress={() => setReporting(true)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Report a problem with this exercise" style={{ paddingHorizontal: 6, paddingVertical: 4 }}>
+              <Txt size={12.5} color={T.muted} style={{ textDecorationLine: 'underline' }}>Report</Txt>
+            </Pressable>
+          ) : null}
           {usesHearts ? (<View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: T.badSoft, borderRadius: 99, paddingVertical: 5, paddingHorizontal: 10 }}><Icon name="heart" size={15} color={T.bad} /><Txt w="b" size={13} color={T.bad}>{hearts}</Txt></View>) : null}
         </View>
       </View>
@@ -545,6 +591,9 @@ export default function LessonScreen({ id, idx, mode, title, unit, variant, all,
       ) : null}
       <ScrollView contentContainerStyle={{ padding: 18, paddingTop: 20, gap: 18 }} keyboardShouldPersistTaps="handled">{body}</ScrollView>
       <View style={{ padding: 18 }}>{foot}</View>
+      {reporting ? (
+        <ReportPanel item={item} lang={item.lang || id} unit={item.unit ?? unit} mode={mode || 'lesson'} prefs={prefs} onClose={(msg) => { setReporting(false); if (msg) ui.toast(msg); }} />
+      ) : null}
     </KeyboardAvoidingView>
   );
 }

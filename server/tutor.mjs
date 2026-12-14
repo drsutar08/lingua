@@ -9,6 +9,7 @@
 import http from 'node:http';
 import Anthropic from '@anthropic-ai/sdk';
 import { handleSocial } from './social.mjs';
+import { handleReport } from './reports.mjs';
 
 const PORT = Number(process.env.PORT || 8787);
 const MODEL = process.env.TUTOR_MODEL || 'claude-opus-5-5';
@@ -139,6 +140,11 @@ const server = http.createServer((req, res) => {
   if (req.method === 'POST' && req.url.startsWith('/social/')) {
     if (TOKEN && req.headers.authorization !== `Bearer ${TOKEN}`) return send(res, 401, { error: 'This server needs an access token. Add it in Settings › AI tutor server.' });
     return handleSocial(req, res, send);
+  }
+  // Content error reports from the lesson screen (see reports.mjs)
+  if (req.method === 'POST' && req.url === '/report') {
+    if (TOKEN && req.headers.authorization !== `Bearer ${TOKEN}`) return send(res, 401, { error: 'This server needs an access token. Add it in Settings › AI tutor server.' });
+    return handleReport(req, res, send);
   }
   if (req.method !== 'POST' || req.url !== '/tutor') return send(res, 404, { error: 'Not found' });
   if (TOKEN && req.headers.authorization !== `Bearer ${TOKEN}`) return send(res, 401, { error: 'This tutor server needs an access token. Add it in Settings › AI tutor server.' });

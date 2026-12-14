@@ -37,3 +37,9 @@ The same server also runs the friends league (`social.mjs`). Players join with a
 - **Trust:** there is no real sign-in. Each player's secret stops others from changing their score, but the app reports its own XP, so a determined player could fake it. This suits friends and small groups, not a public leaderboard.
 - It uses the same `TUTOR_TOKEN` if you set one, and the same address in Settings → AI tutor server.
 - Run it behind HTTPS before sharing it.
+
+## Content error reports
+
+The lesson screen has a **Report** button. Reports go to `POST /report` and are appended to `server/data/reports.jsonl` (change with `REPORTS_FILE`), one JSON line each: language, unit, exercise type, reason, an optional note, the exercise text, and platform. They contain no name, email or account id. `REPORTS_RATE_LIMIT` sets reports per client address per 10 minutes (default 30). It uses the same `TUTOR_TOKEN` if you set one. If the app cannot reach the server, it keeps reports on the device and sends them with the next one.
+
+Turn the reports into a spreadsheet for reviewers with `node scripts/export-reports.mjs`, which writes `reports.csv`. Apply fixes in `src/content.js`.
