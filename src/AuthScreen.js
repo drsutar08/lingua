@@ -88,9 +88,13 @@ export default function AuthScreen() {
     return () => sub.remove();
   }, [signup]);
 
-  const useDemo = () => {
+  const useDemo = async () => {
+    if (busy) return;
     setMode('login'); setErrs({}); setFormErr(null);
     setEmail(DEMO.email); setPassword(DEMO.password);
+    setBusy(true);
+    try { await signIn(DEMO.email, DEMO.password); }
+    catch (err) { setFormErr(err.message); setBusy(false); }
   };
 
   return (

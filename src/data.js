@@ -38,7 +38,7 @@ export function seed() {
   const s = { ...base(), name: 'Alex Johnson', email: 'demo@lingua.app' };
   [30, 55, 20, 65, 40, 70, 25].forEach((v, i) => (s.xp[dayKey(i - 6)] = v));
   Object.assign(s, {
-    streak: 12, lastDay: dayKey(0), totalXp: 1240, lessons: 12, wordsTotal: 86, goalWords: 12, freezes: 1,
+    streak: 12, lastDay: dayKey(0), totalXp: 1240, lessons: 31, wordsTotal: 0, goalWords: 12, freezes: 1,
     goalDays: [dayKey(-6), dayKey(-4), dayKey(-2)],
     courses: [{ id: 'es', done: 16 }, { id: 'fr', done: 10 }, { id: 'ja', done: 5 }],
     saved: ['Spanish · Greetings', 'French · At the café'],
@@ -59,6 +59,7 @@ export function seed() {
     c.ivl = k < 8 ? 1 : 3;
     s.vocab.push([w, m]);
   });
+  s.wordsTotal = words.length; // matches the saved vocabulary list
   ensureQuests(s);
   s.quests.list[0].prog = 25; // "Earn 30 XP": 25 / 30 so far today
   checkAchievements(s, true);
