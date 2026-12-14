@@ -10,7 +10,7 @@ import {
 } from './data';
 import { PASS, canScore, compareTyped, listen, scoreBest, stopListening, verdict } from './pronounce';
 import { dueCards, heartsNow } from './game';
-import { useStore } from './store';
+import { useStore, useUI } from './store';
 import { usePrefs, useReducedMotion } from './prefs';
 import { romanOf, tipFor } from './guides';
 import TipCard from './TipCard';
@@ -104,6 +104,7 @@ export default function LessonScreen({ id, idx, mode, title, unit, variant, all,
   const T = useT();
   const insets = useSafeAreaInsets();
   const { S, finishLesson, finishReview, loseHeart } = useStore();
+  const ui = useUI();
   const isReview = mode === 'review';
   const isPlacement = mode === 'placement';
   const usesHearts = !isReview && !isPlacement;
@@ -328,6 +329,7 @@ export default function LessonScreen({ id, idx, mode, title, unit, variant, all,
           ))}
         </View>
         <View style={{ alignSelf: 'stretch', gap: 10, marginTop: 8 }}>
+          {out ? <View style={{ flexDirection: 'row' }}><Button title={dueCards(S).length ? `Review ${Math.min(10, dueCards(S).length)} words · +1 heart` : 'Practise old words · +1 heart'} onPress={() => { onClose(null); ui.startReview(!dueCards(S).length); }} /></View> : null}
           <View style={{ flexDirection: 'row' }}><Button title={out ? 'Back' : 'Continue'} variant={out ? 'ghost' : 'primary'} onPress={() => onClose(out ? null : { saved: true })} /></View>
         </View>
       </View>

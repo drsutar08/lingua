@@ -28,10 +28,11 @@ function rateLimited(ip) {
 }
 // Created on first use: reads ANTHROPIC_API_KEY (or an `ant auth login` profile)
 let client = null;
-class NoCredentials extends Error {}
+// The SDK does not throw when it is created without credentials; it fails on the first request,
+// with this message. Treat that as 'no credentials' so the app gets a clear instruction.
+const noCredentials = (err) => /Could not resolve authentication method/i.test(err?.message || '');
 function getClient() {
-  if (client) return client;
-  try { client = new Anthropic(); } catch { throw new NoCredentials(); }
+  if (!client) client = new Anthropic();
   return client;
 }
 
@@ -151,7 +152,7 @@ const server = http.createServer((req, res) => {
     try {
       send(res, 200, await tutorTurn({ lang, scene: { title: String(scene.title), setup: String(scene.setup || '') }, unit: Number(unit) || 0, gender: ['female', 'male'].includes(gender) ? gender : 'unspecified', messages: clean }));
     } catch (err) {
-      if (err instanceof NoCredentials) return send(res, 500, { error: 'The tutor server has no Anthropic credentials. Set ANTHROPIC_API_KEY and restart it.' });
+      if (noCredentials(err)) return send(res, 500, { error: 'The tutor server has no Anthropic credentials. Set ANTHROPIC_API_KEY and restart it.' });
       if (err instanceof Anthropic.AuthenticationError) return send(res, 500, { error: 'The server has no valid ANTHROPIC_API_KEY.' });
       if (err instanceof Anthropic.RateLimitError) return send(res, 429, { error: 'The tutor is busy. Try again in a moment.' });
       if (err instanceof Anthropic.APIError) return send(res, 502, { error: `Claude API error ${err.status}` });
