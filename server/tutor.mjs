@@ -85,12 +85,19 @@ const SCHEMA = {
   },
 };
 
-function systemPrompt({ lang, scene, unit, gender }) {
-  return `You are a warm, patient ${LANGS[lang]} tutor running a short role-play with a beginner learner (about CEFR A1, unit ${unit + 1} of a beginner course).
+function systemPrompt({ lang, scene, unit, gender, free }) {
+  const topic = String(scene.setup).replace(/\s+/g, ' ').slice(0, 80); // free chat: the learner picks this, so keep it short
+  const intro = free
+    ? `You are a warm, patient ${LANGS[lang]} conversation partner chatting with a beginner learner (about CEFR A1 to A2, unit ${unit + 1} of a beginner course). This is an open, friendly chat, not a scripted role-play.
+
+The learner wants to talk about: ${topic}. If that is not a suitable topic for a language lesson, chat about everyday life instead.
+`
+    : `You are a warm, patient ${LANGS[lang]} tutor running a short role-play with a beginner learner (about CEFR A1, unit ${unit + 1} of a beginner course).
 
 Scene: ${scene.title}. ${scene.setup}
-${gender === 'female' || gender === 'male' ? `The learner is ${gender}. When you suggest or correct what the learner says, use the forms a ${gender} speaker would use (this matters in languages like Hindi, French, Portuguese, Korean, Russian, Polish and Arabic).` : "The learner has not given a gender; when the learner's words need a gendered form, use the masculine form and do not correct their choice of gender."}
-You play the other person in the scene. Stay in character.
+`;
+  return `${intro}${gender === 'female' || gender === 'male' ? `The learner is ${gender}. When you suggest or correct what the learner says, use the forms a ${gender} speaker would use (this matters in languages like Hindi, French, Portuguese, Korean, Russian, Polish and Arabic).` : "The learner has not given a gender; when the learner's words need a gendered form, use the masculine form and do not correct their choice of gender."}
+${free ? 'Chat as yourself, a friendly local.' : 'You play the other person in the scene. Stay in character.'}
 
 How to reply:
 - Write "reply" only in ${LANGS[lang]}, using simple, common words and short sentences a beginner can read. Ask one question at a time to keep the conversation going.
@@ -99,10 +106,10 @@ How to reply:
 - Look at the learner's last message. If it has a real mistake (wrong word, grammar, or it was written in English), set correction.needed to true, put a corrected ${LANGS[lang]} version in correction.fixed, and explain briefly and kindly in English in correction.note. Ignore missing accents, capital letters and punctuation. If it is fine, set needed to false and leave fixed and note empty.
 - If the learner writes in English, understand them, gently show how to say it in ${LANGS[lang]} as a correction, and carry on.
 - Offer 2-3 short suggestions the learner could say next.
-- After about six exchanges, or once the scene goal is met, wrap up kindly, say goodbye, and set done to true.`;
+${free ? '- This is an open chat: keep it going naturally, never say goodbye unless the learner does, and always set done to false.' : '- After about six exchanges, or once the scene goal is met, wrap up kindly, say goodbye, and set done to true.'}`;
 }
 
-async function tutorTurn({ lang, scene, unit, gender, messages }) {
+async function tutorTurn({ lang, scene, unit, gender, messages, free }) {
   const history = messages.map((m) => ({ role: m.role === 'tutor' ? 'assistant' : 'user', content: m.text }));
   if (!history.length || history[0].role !== 'user') history.unshift({ role: 'user', content: '(Start the role-play: greet me and open the scene.)' });
 
@@ -112,7 +119,7 @@ async function tutorTurn({ lang, scene, unit, gender, messages }) {
     betas: ['server-side-fallback-2026-07-01'],
     fallbacks: 'default', // if the model declines, the API retries on a fallback model in the same call
     output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
-    system: systemPrompt({ lang, scene, unit, gender }),
+    system: systemPrompt({ lang, scene, unit, gender, free }),
     messages: history,
   });
 
@@ -158,11 +165,11 @@ const server = http.createServer((req, res) => {
   req.on('end', async () => {
     let body;
     try { body = JSON.parse(raw); } catch { return send(res, 400, { error: 'Invalid JSON' }); }
-    const { lang, scene, unit = 0, gender = 'unspecified', messages = [] } = body || {};
+    const { lang, scene, unit = 0, gender = 'unspecified', messages = [], free = false } = body || {};
     if (!LANGS[lang] || !scene?.title || !Array.isArray(messages) || messages.length > 40) return send(res, 400, { error: 'Bad request' });
     const clean = messages.map((m) => ({ role: m.role === 'tutor' ? 'tutor' : 'learner', text: String(m.text || '').slice(0, 500) }));
     try {
-      send(res, 200, await tutorTurn({ lang, scene: { title: String(scene.title), setup: String(scene.setup || '') }, unit: Number(unit) || 0, gender: ['female', 'male'].includes(gender) ? gender : 'unspecified', messages: clean }));
+      send(res, 200, await tutorTurn({ lang, scene: { title: String(scene.title), setup: String(scene.setup || '') }, unit: Number(unit) || 0, gender: ['female', 'male'].includes(gender) ? gender : 'unspecified', messages: clean, free: free === true }));
     } catch (err) {
       if (noCredentials(err)) return send(res, 500, { error: 'The tutor server has no Anthropic credentials. Set ANTHROPIC_API_KEY and restart it.' });
       if (err instanceof Anthropic.AuthenticationError) return send(res, 500, { error: 'The server has no valid ANTHROPIC_API_KEY.' });

@@ -7,7 +7,7 @@ import { Icon } from './icons';
 import { useStore, useUI } from './store';
 import { DEMO, useAuth } from './auth';
 import { usePrefs } from './prefs';
-import { LANGS, coursePct } from './data';
+import { LANGS, coursePct, unitOf } from './data';
 import TipCard from './TipCard';
 import { ACHIEVEMENTS, MAX_FREEZES, MAX_HEARTS, MAX_MEANING, MAX_WORD, cardKey, dueCards, heartsNow } from './game';
 import { remindersSupported, requestPermission } from './reminders';
@@ -476,6 +476,31 @@ function Vocabulary({ onClose }) {
   );
 }
 
+// Pick a topic for an open conversation with the AI tutor
+const TOPICS = ['My day', 'Food and cooking', 'Travel', 'Hobbies', 'Work and study', 'Family and friends'];
+function FreeChat({ onClose }) {
+  const T = useT();
+  const { S } = useStore();
+  const ui = useUI();
+  const [topic, setTopic] = useState(TOPICS[0]);
+  const [custom, setCustom] = useState('');
+  const course = S.courses[0];
+  const start = () => {
+    const t = (custom.trim() || topic).replace(/\s+/g, ' ').slice(0, 80);
+    onClose();
+    ui.openTutor(course.id, { title: 'Free chat', setup: t, unit: unitOf(course), free: true });
+  };
+  return (
+    <Sheet title="Free chat" onClose={onClose} scroll>
+      <Txt color={T.muted}>Chat about anything in {LANGS[course.id].name}. The tutor keeps to words you know, corrects you gently, and never runs out of things to say.</Txt>
+      <Chips label="Topic" value={custom.trim() ? null : topic} onChange={(v) => { setTopic(v); setCustom(''); }} options={TOPICS.map((x) => [x, x])} />
+      <TextInput value={custom} onChangeText={setCustom} maxLength={80} placeholder="Or type your own topic" placeholderTextColor={T.muted} accessibilityLabel="Your own topic" onSubmitEditing={start}
+        style={{ fontFamily: F.r, fontSize: 15, color: T.ink, backgroundColor: T.surface, borderRadius: 12, borderWidth: 1.5, borderColor: T.line, paddingVertical: 11, paddingHorizontal: 14, outlineStyle: 'none' }} />
+      <View style={{ flexDirection: 'row' }}><Button title="Start chatting" onPress={start} /></View>
+    </Sheet>
+  );
+}
+
 // Friends and weekly leagues: your friend code, friends, and this week's XP ranking
 function League({ onClose }) {
   const T = useT();
@@ -651,6 +676,7 @@ export default function Sheets({ name, arg, onClose }) {
   if (name === 'achievements') return <Achievements onClose={onClose} />;
   if (name === 'vocab') return <Vocabulary onClose={onClose} />;
   if (name === 'league') return <League onClose={onClose} />;
+  if (name === 'freeChat') return <FreeChat onClose={onClose} />;
   if (name === 'saved') return <ListSheet title="Saved lessons" rows={S.saved.map((s) => [s, 'Saved'])} onClose={onClose} />;
   return null;
 }

@@ -7,7 +7,7 @@ import { Icon } from './icons';
 import { LANGS } from './data';
 import { canScore, listen } from './pronounce';
 import { usePrefs } from './prefs';
-import { useStore } from './store';
+import { useStore, useUI } from './store';
 import { fx } from './fx';
 import { hasVoice, missingVoiceText } from './voices';
 import { GUIDE_LANGS } from './guides';
@@ -38,6 +38,7 @@ export default function TutorScreen({ id, scene, onClose }) {
   const insets = useSafeAreaInsets();
   const { prefs } = usePrefs();
   const { S, finishLesson } = useStore();
+  const ui = useUI();
   const L = LANGS[id];
   const url = tutorUrl(prefs);
   const showRoman = prefs.showRoman !== false && GUIDE_LANGS.includes(id);
@@ -50,6 +51,8 @@ export default function TutorScreen({ id, scene, onClose }) {
   const [showEn, setShowEn] = useState({});
   const [mic, setMic] = useState(false);
   const spoken = useRef(0);
+  const free = !!scene.free; // open chat on a topic, not a scripted scene
+  const rewarded = useRef(false);
   const scroller = useRef(null);
   const listening = useRef(null);
   const [noVoice, setNoVoice] = useState(false);
@@ -61,7 +64,7 @@ export default function TutorScreen({ id, scene, onClose }) {
     if (!url) { setErr('no-url'); return; }
     setBusy(true); setErr(null);
     try {
-      const r = await askTutor(url, { lang: id, unit: scene.unit, gender: S.gender === 'f' ? 'female' : S.gender === 'm' ? 'male' : 'unspecified', scene: { title: scene.title, setup: scene.setup }, messages: history.map(({ role, text }) => ({ role, text })) }, (prefs.tutorToken || '').trim());
+      const r = await askTutor(url, { lang: id, unit: scene.unit, gender: S.gender === 'f' ? 'female' : S.gender === 'm' ? 'male' : 'unspecified', free, scene: { title: scene.title, setup: scene.setup }, messages: history.slice(free ? -30 : 0).map(({ role, text }) => ({ role, text })) }, (prefs.tutorToken || '').trim());
       const next = [...history];
       // Attach the correction to the learner's last message
       if (r.correction?.needed && next.length && next[next.length - 1].role === 'learner') {
@@ -71,6 +74,12 @@ export default function TutorScreen({ id, scene, onClose }) {
       setMsgs(next);
       setSugg(r.suggestions || []);
       say(r.reply);
+      // Free chat never ends by itself, so it earns a small reward once, after four messages from the learner
+      if (free && !rewarded.current && next.filter((m) => m.role === 'learner').length >= 4) {
+        rewarded.current = true;
+        finishLesson({ id, xp: 8, learned: [], mistakes: next.filter((m) => m.correction).length, speakPass: spoken.current });
+        ui.toast('Nice chat! +8 XP');
+      }
       if (r.done) {
         setDone(true);
         fx.complete();
@@ -115,13 +124,13 @@ export default function TutorScreen({ id, scene, onClose }) {
         <Flag id={id} size={28} />
         <View style={{ flex: 1 }}>
           <Txt w="b" size={15} accessibilityRole="header">{scene.title}</Txt>
-          <Txt size={11.5} color={T.muted}>AI role-play · {L.name}</Txt>
+          <Txt size={11.5} color={T.muted}>{free ? 'AI free chat' : 'AI role-play'} · {L.name}</Txt>
         </View>
       </View>
 
       <ScrollView ref={scroller} contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 20 }} keyboardShouldPersistTaps="handled">
         <View style={{ backgroundColor: T.accentSoft, borderRadius: 16, padding: 14 }}>
-          <Txt w="sb" size={13} color={T.accent}>THE SCENE</Txt>
+          <Txt w="sb" size={13} color={T.accent}>{free ? 'TODAY’S TOPIC' : 'THE SCENE'}</Txt>
           <Txt size={13.5} style={{ marginTop: 4 }}>{scene.setup}</Txt>
           <Txt size={12} color={T.muted} style={{ marginTop: 6 }}>Reply in {L.name}. Type, or tap the mic and speak. Your tutor gently corrects mistakes.</Txt>
           {noVoice ? <Txt w="sb" size={12} style={{ marginTop: 6 }}>{missingVoiceText(L.name)}</Txt> : null}

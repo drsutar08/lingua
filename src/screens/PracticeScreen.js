@@ -70,6 +70,16 @@ export default function PracticeScreen() {
       <View style={{ gap: 12 }}>
         <SectionTitle title="Conversations" sub="Role-play with an AI tutor that gently corrects you" />
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingRight: 18 }} style={{ marginHorizontal: -18, paddingHorizontal: 18 }}>
+          <Panel onPress={() => ui.openSheet('freeChat')} accessibilityLabel="Free chat. Talk about any topic" style={{ width: 210, padding: 16, gap: 10 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: T.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name="mic" size={19} color={tint.purple} />
+              </View>
+              <Txt w="sb" size={11} color={T.accent}>ANY TOPIC</Txt>
+            </View>
+            <Txt w="b" size={14.5}>Free chat</Txt>
+            <Txt size={12} color={T.muted} numberOfLines={3}>Pick a topic or type your own and talk it through, with no script.</Txt>
+          </Panel>
           {SCENES.map((sc) => {
             const locked = sc.unit > reached;
             return (
