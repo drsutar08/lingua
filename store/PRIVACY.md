@@ -28,6 +28,10 @@ If you use conversation practice, the text of that conversation (your replies an
 
 Friends league is optional. If you join, Lingua sends your display name and your XP for each week to the Lingua server configured in Settings, together with a random friend code and a private key created on your device. Your friends see your display name and your weekly XP. Nothing else from your progress is sent. [Describe where the server runs and how long data is kept.] You can leave at any time from the league screen, which deletes this data from the server, and deleting your account does the same. If the server cannot be reached when you delete your account, ask the operator to remove your entry.
 
+## Reporting a problem
+
+The Report button in lessons is optional. If you use it, Lingua sends the language, unit and text of the exercise, the reason you chose, your optional note and your platform (web, iOS or Android) to the Lingua server configured in Settings. It does not include your name, email address or account. We use reports only to correct course content. Do not put personal information in the note. If the server cannot be reached, the report is kept on your device and sent later. [Describe where the server runs and how long reports are kept.]
+
 ## Notifications
 
 Daily reminders are scheduled on your device. No notification data is sent to us.
