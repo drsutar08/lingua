@@ -27,3 +27,13 @@ It listens on port 8787 (set `PORT` to change it). Check it with `http://localho
 - **Protect it before sharing it.** Set `TUTOR_TOKEN` to a long random string and the server rejects requests without `Authorization: Bearer <token>`. Enter the same token in the app under Settings → AI tutor server.
 - Each client address gets up to 40 tutor turns per 10 minutes. Change this with `TUTOR_RATE_LIMIT`.
 - For production, also host it behind HTTPS.
+
+## Friends and weekly leagues
+
+The same server also runs the friends league (`social.mjs`). Players join with a display name and get a friend code; adding a friend's code makes you friends both ways, and the app shows a weekly XP ranking of you and your friends (weeks start on Monday). Finishing a week in first place with at least 50 XP moves you up a tier (Bronze, Silver, Gold, Diamond). Finishing last in a group of three or more moves you down.
+
+- **Data:** stored in `server/data/social.json` (change with `SOCIAL_FILE`). It holds display names, friend codes, a hash of each player's secret, friend links and weekly XP. It is in `.gitignore`.
+- **Limits:** `SOCIAL_RATE_LIMIT` requests per client address per 10 minutes (default 120). Names are 20 characters, a week can hold at most 10,000 XP, and XP can only go up within a week.
+- **Trust:** there is no real sign-in. Each player's secret stops others from changing their score, but the app reports its own XP, so a determined player could fake it. This suits friends and small groups, not a public leaderboard.
+- It uses the same `TUTOR_TOKEN` if you set one, and the same address in Settings → AI tutor server.
+- Run it behind HTTPS before sharing it.

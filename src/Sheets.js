@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Switch, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, Share, ScrollView, Switch, TextInput, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Flag, IconButton, PBar, Txt } from './components';
@@ -12,6 +12,7 @@ import TipCard from './TipCard';
 import { ACHIEVEMENTS, MAX_FREEZES, MAX_HEARTS, MAX_MEANING, MAX_WORD, cardKey, dueCards, heartsNow } from './game';
 import { remindersSupported, requestPermission } from './reminders';
 import { tutorUrl } from './TutorScreen';
+import { daysLeft, social, weekKey, weeklyXp } from './social';
 import { F, useT } from './theme';
 
 function Sheet({ title, onClose, children, scroll }) {
@@ -195,6 +196,8 @@ function PasswordInput({ value, onChangeText, label, placeholder }) {
 function DeleteAccount({ email, onDone }) {
   const T = useT();
   const { deleteAccount } = useAuth();
+  const { S } = useStore();
+  const { prefs } = usePrefs();
   const [open, setOpen] = useState(false);
   const [pw, setPw] = useState('');
   const [err, setErr] = useState(null);
@@ -211,7 +214,12 @@ function DeleteAccount({ email, onDone }) {
         <Button title="Cancel" variant="ghost" onPress={() => { setOpen(false); setPw(''); setErr(null); }} />
         <Button title={busy ? 'Deleting…' : 'Delete forever'} variant="bad" disabled={!pw || busy} onPress={async () => {
           setBusy(true); setErr(null);
-          try { await deleteAccount(pw); onDone(); } catch (e) { setErr(e.message); setBusy(false); }
+          try {
+            await deleteAccount(pw);
+            // Also leave the friends league, so the name and XP do not stay on the server (best effort)
+            if (S.social) await social(prefs, 'leave', { id: S.social.id, secret: S.social.secret }).catch(() => {});
+            onDone();
+          } catch (e) { setErr(e.message); setBusy(false); }
         }} />
       </View>
     </View>
@@ -468,6 +476,144 @@ function Vocabulary({ onClose }) {
   );
 }
 
+// Friends and weekly leagues: your friend code, friends, and this week's XP ranking
+function League({ onClose }) {
+  const T = useT();
+  const { S, setSocial } = useStore();
+  const { prefs } = usePrefs();
+  const ui = useUI();
+  const me = S.social;
+  const [data, setData] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(null);
+  const [name, setName] = useState((S.name || '').split(' ')[0]);
+  const [code, setCode] = useState('');
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const field = { fontFamily: F.r, fontSize: 15, color: T.ink, backgroundColor: T.surface, borderRadius: 12, borderWidth: 1.5, borderColor: T.line, paddingVertical: 11, paddingHorizontal: 14, outlineStyle: 'none' };
+  const auth = me ? { id: me.id, secret: me.secret } : null;
+
+  const run = async (fn) => {
+    setBusy(true); setErr(null);
+    try { return await fn(); } catch (e) { setErr(e); return null; } finally { setBusy(false); }
+  };
+  const refresh = () => run(async () => {
+    const v = await social(prefs, 'sync', { ...auth, week: weekKey(), xp: weeklyXp(S) });
+    setData(v);
+  });
+  useEffect(() => { if (me) refresh(); }, []);
+
+  const join = () => run(async () => {
+    const j = await social(prefs, 'join', { name });
+    setSocial({ id: j.id, secret: j.secret, code: j.code, name: j.name });
+    const v = await social(prefs, 'sync', { id: j.id, secret: j.secret, week: weekKey(), xp: weeklyXp(S) });
+    setData(v);
+  });
+  const addFriend = () => run(async () => {
+    if (!code.trim()) throw new Error('Enter your friend’s code.');
+    const v = await social(prefs, 'friend-add', { ...auth, code, week: weekKey() });
+    setData(v); setCode('');
+    ui.toast(`You and ${v.added} are now friends`);
+  });
+  const removeFriend = (friendId) => run(async () => { setData(await social(prefs, 'friend-remove', { ...auth, friendId, week: weekKey() })); });
+  const leave = async () => {
+    setBusy(true);
+    try { await social(prefs, 'leave', auth); } catch (e) { if (e.offline) { setErr(e); setBusy(false); return; } }
+    setSocial(null); setData(null); setConfirmLeave(false); setBusy(false);
+  };
+  const share = async () => {
+    const msg = `Join my Lingua league! My friend code is ${me.code}`;
+    if (Platform.OS === 'web') {
+      try { await navigator.clipboard.writeText(me.code); ui.toast('Friend code copied'); } catch { ui.toast(msg, 4000); }
+    } else { Share.share({ message: msg }).catch(() => {}); }
+  };
+
+  const errBox = err ? (
+    <View style={{ gap: 8 }}>
+      <Txt size={13} color={T.bad}>{err.message}</Txt>
+      {err.status === 401 ? <Button title="Leave league" variant="ghost" onPress={() => { setSocial(null); setData(null); setErr(null); }} />
+        : err.offline && me ? <Button title="Try again" variant="ghost" onPress={refresh} /> : null}
+    </View>
+  ) : null;
+
+  if (!me) {
+    return (
+      <Sheet title="Friends league" onClose={onClose} scroll>
+        <Txt color={T.muted}>Compete with friends on weekly XP. Finish a week in first place to move up a league.</Txt>
+        <Txt size={12.5} color={T.muted}>Joining shares only your display name and weekly XP with your friends. You can leave any time.</Txt>
+        <TextInput value={name} onChangeText={setName} maxLength={20} placeholder="Display name" placeholderTextColor={T.muted} accessibilityLabel="Display name" onSubmitEditing={join} style={field} />
+        {errBox}
+        <View style={{ flexDirection: 'row' }}><Button title={busy ? 'Joining…' : 'Join the league'} disabled={busy || !name.trim()} onPress={join} /></View>
+      </Sheet>
+    );
+  }
+
+  const rows = data?.rows || [];
+  const r = data?.result;
+  return (
+    <Sheet title="Friends league" onClose={onClose} scroll>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: T.accentSoft, borderRadius: 16, padding: 14 }}>
+        <View>
+          <Txt size={12} color={T.muted}>{data ? `${data.me.tierName} league` : 'League'}</Txt>
+          <Txt w="xb" size={20}>{weeklyXp(S)} XP this week</Txt>
+          <Txt size={12} color={T.muted}>{daysLeft()} {daysLeft() === 1 ? 'day' : 'days'} left</Txt>
+        </View>
+        <Pressable onPress={share} accessibilityRole="button" accessibilityLabel={`Your friend code is ${me.code.split('').join(' ')}. Copy or share it.`} style={{ alignItems: 'flex-end' }}>
+          <Txt size={12} color={T.muted}>Your friend code</Txt>
+          <Txt w="xb" size={20} color={T.accent} style={{ letterSpacing: 2 }}>{me.code}</Txt>
+          <Txt size={12} color={T.accent}>{Platform.OS === 'web' ? 'Tap to copy' : 'Tap to share'}</Txt>
+        </Pressable>
+      </View>
+      {r ? (
+        <Txt size={13} color={r.change === 'up' ? T.good : r.change === 'down' ? T.bad : T.muted}>
+          Last week: {r.rank === 1 ? '1st' : r.rank === 2 ? '2nd' : r.rank === 3 ? '3rd' : `${r.rank}th`} of {r.size} with {r.xp} XP
+          {r.change === 'up' ? ` · moved up to ${r.tierName}` : r.change === 'down' ? ` · moved down to ${r.tierName}` : ''}
+        </Txt>
+      ) : null}
+      {errBox}
+      <View accessibilityLabel="This week's ranking">
+        {rows.map((p) => (
+          <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, paddingHorizontal: 8, borderBottomWidth: 1, borderBottomColor: T.line, backgroundColor: p.you ? T.accentSoft : 'transparent', borderRadius: p.you ? 10 : 0 }}>
+            <Txt w="xb" size={15} color={p.rank === 1 ? T.accent : T.muted} style={{ width: 24 }}>{p.rank}</Txt>
+            <Txt w={p.you ? 'b' : 'r'} style={{ flex: 1 }} numberOfLines={1}>{p.name}{p.you ? ' (you)' : ''}</Txt>
+            <Txt w="b">{p.xp} XP</Txt>
+            {!p.you ? (
+              <Pressable onPress={() => removeFriend(p.id)} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Remove ${p.name}`}>
+                <Txt color={T.muted} size={18}>×</Txt>
+              </Pressable>
+            ) : null}
+          </View>
+        ))}
+        {data && rows.length === 1 ? <Txt color={T.muted} style={{ paddingVertical: 12 }}>Add a friend with their code to start a league.</Txt> : null}
+        {!data && !err ? <Txt color={T.muted} style={{ paddingVertical: 12 }}>Loading…</Txt> : null}
+      </View>
+      <View style={{ gap: 8 }}>
+        <Txt w="sb" size={13}>Add a friend</Txt>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <TextInput value={code} onChangeText={(v) => setCode(v.toUpperCase())} maxLength={6} autoCapitalize="characters" autoCorrect={false} placeholder="Friend code" placeholderTextColor={T.muted}
+            accessibilityLabel="Friend code" onSubmitEditing={addFriend} style={[field, { flex: 1, letterSpacing: 2 }]} />
+          <View><Button title="Add" disabled={busy || code.trim().length < 6} onPress={addFriend} /></View>
+        </View>
+      </View>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <View style={{ flex: 1 }}><Button title={busy ? 'Updating…' : 'Refresh'} variant="ghost" disabled={busy} onPress={refresh} /></View>
+      </View>
+      {confirmLeave ? (
+        <View style={{ gap: 8 }}>
+          <Txt size={13} color={T.muted}>This removes you and your weekly XP from the league. Your friends will no longer see you.</Txt>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <View style={{ flex: 1 }}><Button title="Stay" variant="ghost" onPress={() => setConfirmLeave(false)} /></View>
+            <View style={{ flex: 1 }}><Button title="Leave league" onPress={leave} /></View>
+          </View>
+        </View>
+      ) : (
+        <Pressable onPress={() => setConfirmLeave(true)} accessibilityRole="button" style={{ alignSelf: 'center', padding: 6 }}>
+          <Txt size={13} color={T.muted}>Leave league</Txt>
+        </Pressable>
+      )}
+    </Sheet>
+  );
+}
+
 function EditProfile({ onClose }) {
   const T = useT();
   const { S, saveProfile } = useStore();
@@ -504,6 +650,7 @@ export default function Sheets({ name, arg, onClose }) {
   if (name === 'addCourse') return <AddCourse id={arg} onClose={onClose} />;
   if (name === 'achievements') return <Achievements onClose={onClose} />;
   if (name === 'vocab') return <Vocabulary onClose={onClose} />;
+  if (name === 'league') return <League onClose={onClose} />;
   if (name === 'saved') return <ListSheet title="Saved lessons" rows={S.saved.map((s) => [s, 'Saved'])} onClose={onClose} />;
   return null;
 }

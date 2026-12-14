@@ -3,7 +3,7 @@ import { ScrollView, View } from 'react-native';
 import Svg, { Circle, Defs, Line, LinearGradient as SvgGrad, Path, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
 import { PBar, Txt } from '../components';
-import { Panel, Ring, ScreenHeader, SectionTitle } from '../ui';
+import { Panel, Ring, Row, ScreenHeader, SectionTitle } from '../ui';
 import { Icon } from '../icons';
 import { weekXP } from '../data';
 import { useStore, useUI } from '../store';
@@ -119,6 +119,11 @@ export default function ProgressScreen() {
         <Txt size={12} color={T.muted}>XP this week</Txt>
         <Txt w="xb" size={26} style={{ marginTop: 2 }}>{wk} <Txt w="sb" size={13} color={T.muted}>XP</Txt></Txt>
         <XPChart week={week} />
+      </Panel>
+
+      <Panel>
+        <Row first icon="user" iconBg={T.yellowSoft} iconColor={tint.yellow} title="Friends league"
+          sub={S.social ? 'See how you rank against friends this week' : 'Compete with friends on weekly XP'} onPress={() => ui.openSheet('league')} />
       </Panel>
 
       <View style={{ flexDirection: 'row', gap: 10 }}>

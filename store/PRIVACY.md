@@ -24,6 +24,10 @@ Lingua receives only the resulting text, uses it to score your pronunciation, an
 
 If you use conversation practice, the text of that conversation (your replies and the tutor's replies) is sent to the tutor server configured in Settings, which sends it to Anthropic's Claude API to generate the tutor's next reply. [If you host the tutor server: describe where it runs, whether it keeps logs, and for how long.] Anthropic's handling of API data is described at https://www.anthropic.com/legal/privacy. Do not share personal or sensitive information in conversations.
 
+## Friends league
+
+Friends league is optional. If you join, Lingua sends your display name and your XP for each week to the Lingua server configured in Settings, together with a random friend code and a private key created on your device. Your friends see your display name and your weekly XP. Nothing else from your progress is sent. [Describe where the server runs and how long data is kept.] You can leave at any time from the league screen, which deletes this data from the server, and deleting your account does the same. If the server cannot be reached when you delete your account, ask the operator to remove your entry.
+
 ## Notifications
 
 Daily reminders are scheduled on your device. No notification data is sent to us.

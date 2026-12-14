@@ -29,3 +29,6 @@ yarn-error.*
 *.log
 .DS_Store
 Thumbs.db
+
+# Friends and leagues data (created by server/social.mjs)
+server/data/

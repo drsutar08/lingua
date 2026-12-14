@@ -86,8 +86,9 @@ export function StoreProvider({ user, children }) {
       setGoal: (n) => update((s) => { s.goal = n; }),
       setGender: (g) => update((s) => { s.gender = g; }),
       saveProfile: (name) => update((s) => { s.name = name; }),
-      reset: () => setS((p) => (user === DEMO.email ? seed() : freshState(p.name, user))),
+      reset: () => setS((p) => ({ ...(user === DEMO.email ? seed() : freshState(p.name, user)), social: p.social })), // keeps your league login
       loseHeart: () => update(loseHeart),
+      setSocial: (v) => update((s) => { s.social = v; }),
       addWord: (lang, w, m) => update((s) => { addCustomWord(s, lang, w, m); }),
       removeWord: (key) => update((s) => { removeCustomWord(s, key); }),
       dismissCelebrate: () => update((s) => { s.celebrate.shift(); }),

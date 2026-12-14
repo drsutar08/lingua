@@ -8,6 +8,7 @@
 // Then in the app: Settings -> AI tutor server -> http://<this computer's IP>:8787
 import http from 'node:http';
 import Anthropic from '@anthropic-ai/sdk';
+import { handleSocial } from './social.mjs';
 
 const PORT = Number(process.env.PORT || 8787);
 const MODEL = process.env.TUTOR_MODEL || 'claude-opus-5-5';
@@ -134,6 +135,11 @@ function send(res, status, body) {
 const server = http.createServer((req, res) => {
   if (req.method === 'OPTIONS') return send(res, 204, {});
   if (req.method === 'GET' && req.url === '/health') return send(res, 200, { ok: true, model: MODEL });
+  // Friends and weekly leagues (see social.mjs)
+  if (req.method === 'POST' && req.url.startsWith('/social/')) {
+    if (TOKEN && req.headers.authorization !== `Bearer ${TOKEN}`) return send(res, 401, { error: 'This server needs an access token. Add it in Settings › AI tutor server.' });
+    return handleSocial(req, res, send);
+  }
   if (req.method !== 'POST' || req.url !== '/tutor') return send(res, 404, { error: 'Not found' });
   if (TOKEN && req.headers.authorization !== `Bearer ${TOKEN}`) return send(res, 401, { error: 'This tutor server needs an access token. Add it in Settings › AI tutor server.' });
   if (rateLimited(req.socket.remoteAddress || 'unknown')) return send(res, 429, { error: 'Too many tutor messages. Wait a few minutes and try again.' });
