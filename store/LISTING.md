@@ -25,7 +25,10 @@ language,learn spanish,french,japanese,korean,vocabulary,pronunciation,speaking,
 
 ## Screenshots
 
-`store/screenshots/` has 1290 × 2796 images (iPhone 6.7", also accepted by Google Play). Suggested captions:
+- **App Store:** `store/screenshots/` has the plain app screens at 1290 × 2796 (iPhone 6.7").
+- **Google Play:** `store/play/` has the same screens in captioned frames at 1080 × 2160 (Play allows at most 2:1, so the iPhone images are rejected there), plus `feature-graphic.png` (1024 × 500). Rebuild them with `node scripts/make-play-art.mjs` after changing the screens.
+
+Captions:
 
 1. `01-home.png`: Learn a language in 5 minutes a day
 2. `02-path.png`: Follow your own learning path
