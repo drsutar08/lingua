@@ -1,0 +1,30 @@
+// Cloudflare Worker for the Bolchal server. Setup and deploy: see README.md.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "bolchal-api",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+
+  // Friends league: one Durable Object holds every player
+  "durable_objects": { "bindings": [{ "name": "LEAGUE", "class_name": "League" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["League"] }],
+
+  // Content error reports. Replace database_id with the id `npx wrangler d1 create bolchal-reports` prints.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "bolchal-reports",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  // Requests per client address per minute. namespace_id is any number unique within your account.
+  "ratelimits": [
+    { "name": "TUTOR_LIMITER", "namespace_id": "4101", "simple": { "limit": 6, "period": 60 } },
+    { "name": "SOCIAL_LIMITER", "namespace_id": "4102", "simple": { "limit": 20, "period": 60 } },
+    { "name": "REPORT_LIMITER", "namespace_id": "4103", "simple": { "limit": 5, "period": 60 } }
+  ]
+}

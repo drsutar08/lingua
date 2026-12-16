@@ -2,7 +2,7 @@
 // Reports that can't be sent (offline, or no server address) are kept on the device and sent with the next one.
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { tutorUrl } from './TutorScreen';
+import { tutorToken, tutorUrl } from './TutorScreen';
 
 const QUEUE_KEY = 'lingua-report-queue';
 const MAX_QUEUE = 50;
@@ -30,7 +30,7 @@ export function describeItem(item) {
 async function post(prefs, report) {
   const url = tutorUrl(prefs);
   if (!url) return 'queued'; // no server address yet
-  const token = (prefs.tutorToken || '').trim();
+  const token = tutorToken(prefs);
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), 10000);
   try {

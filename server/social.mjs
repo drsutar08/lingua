@@ -1,8 +1,10 @@
 // Bolchal friends and weekly leagues.
 //
-// A small social service that runs inside the tutor server (same port). Players join with a display name,
-// share a friend code, and see a weekly XP ranking of themselves and their friends. Finishing a week in
-// first place moves you up a league tier; finishing last in a group of three or more moves you down.
+// A small social service that runs inside the tutor server (same address). Storage is up to the host: a JSON
+// file in the Node server (tutor.mjs), a Durable Object in the Cloudflare Worker (worker.mjs).
+// Players join with a display name, share a friend code, and see a weekly XP ranking of themselves and their
+// friends. Finishing a week in first place moves you up a league tier; finishing last in a group of three or
+// more moves you down.
 //
 // What the server stores per player: a display name, a friend code, a hash of a secret the app keeps,
 // friends' ids, and weekly XP totals. Nothing else leaves the device.
@@ -10,9 +12,6 @@
 // This is a simple service: there is no real sign-in, so it is meant for friends and small groups, not for
 // an open public leaderboard. The per-player secret stops one player from changing another's score.
 import crypto from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 export const TIERS = ['Bronze', 'Silver', 'Gold', 'Diamond'];
 export const MIN_XP_TO_PROMOTE = 50;
@@ -143,62 +142,14 @@ export function createSocial(db = { players: {}, codes: {} }, now = () => Date.n
   };
 }
 
-/* ---------- HTTP layer ---------- */
-
-const FILE = process.env.SOCIAL_FILE || path.join(path.dirname(fileURLToPath(import.meta.url)), 'data', 'social.json');
-const LIMIT = Number(process.env.SOCIAL_RATE_LIMIT || 120); // requests per client address per 10 minutes
-const WINDOW_MS = 10 * 60 * 1000;
-const hits = new Map();
-
-function limited(ip) {
-  const t = Date.now();
-  const recent = (hits.get(ip) || []).filter((x) => t - x < WINDOW_MS);
-  recent.push(t);
-  hits.set(ip, recent);
-  if (hits.size > 5000) for (const [k, v] of hits) if (!v.some((x) => t - x < WINDOW_MS)) hits.delete(k);
-  return recent.length > LIMIT;
-}
-
-function load() {
-  try { return JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch { return { players: {}, codes: {} }; }
-}
-function save(db) {
-  fs.mkdirSync(path.dirname(FILE), { recursive: true });
-  const tmp = `${FILE}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(db));
-  fs.renameSync(tmp, FILE);
-}
-
-let service = null;
-const svc = () => (service ||= createSocial(load()));
-
-export function handleSocial(req, res, send) {
-  if (limited(req.socket.remoteAddress || 'unknown')) return send(res, 429, { error: 'Too many requests. Wait a few minutes and try again.' });
-  let raw = '';
-  req.on('data', (c) => {
-    raw += c;
-    if (raw.length > 10_000) req.destroy();
-  });
-  req.on('end', () => {
-    let b;
-    try { b = JSON.parse(raw || '{}'); } catch { return send(res, 400, { error: 'Invalid JSON' }); }
-    const s = svc();
-    try {
-      let out;
-      switch (req.url) {
-        case '/social/join': out = s.join(b.name); break;
-        case '/social/sync': out = s.sync(b.id, b.secret, b); break;
-        case '/social/friend-add': out = s.addFriend(b.id, b.secret, b.code, b.week); break;
-        case '/social/friend-remove': out = s.removeFriend(b.id, b.secret, b.friendId, b.week); break;
-        case '/social/leave': out = s.leave(b.id, b.secret); break;
-        default: return send(res, 404, { error: 'Not found' });
-      }
-      save(s.db);
-      send(res, 200, out);
-    } catch (err) {
-      if (err instanceof SocialError) return send(res, err.status, { error: err.message });
-      console.error(err);
-      send(res, 500, { error: 'Social server error' });
-    }
-  });
+// Runs one /social/<route> request against a service. Throws SocialError (with a status) for a bad request.
+export function runSocial(s, route, b) {
+  switch (route) {
+    case 'join': return s.join(b.name);
+    case 'sync': return s.sync(b.id, b.secret, b);
+    case 'friend-add': return s.addFriend(b.id, b.secret, b.code, b.week);
+    case 'friend-remove': return s.removeFriend(b.id, b.secret, b.friendId, b.week);
+    case 'leave': return s.leave(b.id, b.secret);
+    default: throw new SocialError(404, 'Not found');
+  }
 }

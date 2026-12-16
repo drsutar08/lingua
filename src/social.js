@@ -1,6 +1,6 @@
 // Client for friends and weekly leagues (server/social.mjs, served by the same server as the AI tutor).
 import { dayKey } from './game';
-import { tutorUrl } from './TutorScreen';
+import { tutorToken, tutorUrl } from './TutorScreen';
 
 // The Monday of this week, as YYYY-MM-DD in the player's own time zone
 export function weekKey() {
@@ -24,7 +24,7 @@ export function daysLeft() {
 export async function social(prefs, path, body) {
   const url = tutorUrl(prefs);
   if (!url) throw new Error('Set the server address in Settings → AI tutor server to use leagues.');
-  const token = (prefs.tutorToken || '').trim();
+  const token = tutorToken(prefs);
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), 12000);
   let r;

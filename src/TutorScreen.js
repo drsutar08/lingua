@@ -20,6 +20,12 @@ export function tutorUrl(prefs) {
   return u.replace(/\/+$/, '');
 }
 
+// The server's access token, if it sets TUTOR_TOKEN: from Settings, or built in with EXPO_PUBLIC_TUTOR_TOKEN.
+// A built-in token can be read out of the app, so it only keeps casual callers away; the rate limits do the rest.
+export function tutorToken(prefs) {
+  return (prefs.tutorToken || process.env.EXPO_PUBLIC_TUTOR_TOKEN || '').trim();
+}
+
 async function askTutor(url, payload, token) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), 45000);
@@ -68,7 +74,7 @@ export default function TutorScreen({ id, scene, onClose }) {
     if (!url) { setErr('no-url'); return; }
     setBusy(true); setErr(null);
     try {
-      const r = await askTutor(url, { lang: id, unit: scene.unit, gender: S.gender === 'f' ? 'female' : S.gender === 'm' ? 'male' : 'unspecified', free, scene: { title: scene.title, setup: scene.setup }, messages: history.slice(free ? -30 : 0).map(({ role, text }) => ({ role, text })) }, (prefs.tutorToken || '').trim());
+      const r = await askTutor(url, { lang: id, unit: scene.unit, gender: S.gender === 'f' ? 'female' : S.gender === 'm' ? 'male' : 'unspecified', free, scene: { title: scene.title, setup: scene.setup }, messages: history.slice(free ? -30 : 0).map(({ role, text }) => ({ role, text })) }, tutorToken(prefs));
       const next = [...history];
       // Attach the correction to the learner's last message
       if (r.correction?.needed && next.length && next[next.length - 1].role === 'learner') {

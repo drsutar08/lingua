@@ -32,4 +32,8 @@ Thumbs.db
 
 # Friends and leagues data (created by server/social.mjs)
 server/data/
+
+# Cloudflare Worker: local dev state and local secrets
+server/.wrangler/
+server/.dev.vars
 reports.csv

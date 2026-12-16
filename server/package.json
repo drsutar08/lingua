@@ -1,13 +1,18 @@
 {
-  "name": "lingua-tutor-server",
+  "name": "bolchal-server",
   "version": "1.0.0",
   "private": true,
   "type": "module",
   "main": "tutor.mjs",
   "scripts": {
-    "start": "node tutor.mjs"
+    "start": "node tutor.mjs",
+    "worker:dev": "wrangler d1 migrations apply bolchal-reports --local && wrangler dev",
+    "worker:deploy": "wrangler d1 migrations apply bolchal-reports --remote && wrangler deploy"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.11.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.173.1"
   }
 }

@@ -1,134 +1,66 @@
-// Bolchal AI tutor server.
+// Bolchal server for running on your own computer: the AI tutor, friends league and content reports.
 // The app sends the role-play conversation here; this server calls Claude with your API key,
-// so the key never ships inside the app.
+// so the key never ships inside the app. For production, deploy worker.mjs to Cloudflare instead (see README.md).
 //
 //   cd server && npm install
 //   ANTHROPIC_API_KEY=sk-ant-... npm start        (PowerShell: $env:ANTHROPIC_API_KEY="sk-ant-..."; npm start)
 //
 // Then in the app: Settings -> AI tutor server -> http://<this computer's IP>:8787
+import fs from 'node:fs';
 import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import Anthropic from '@anthropic-ai/sdk';
-import { handleSocial } from './social.mjs';
-import { handleReport } from './reports.mjs';
+import { DEFAULT_MODEL, TOKEN_ERROR, parseTutorRequest, tutorError, tutorTurn } from './tutor-core.mjs';
+import { SocialError, createSocial, runSocial } from './social.mjs';
+import { cleanReport } from './reports.mjs';
 
+const here = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 8787);
-const MODEL = process.env.TUTOR_MODEL || 'claude-opus-5-5';
+const MODEL = process.env.TUTOR_MODEL || DEFAULT_MODEL;
 // Optional protection once the server is reachable by others:
 // TUTOR_TOKEN: require 'Authorization: Bearer <token>' (set the same token in the app's Settings)
-// TUTOR_RATE_LIMIT: max tutor turns per client address per 10 minutes (default 40)
 const TOKEN = process.env.TUTOR_TOKEN || '';
-const LIMIT = Number(process.env.TUTOR_RATE_LIMIT || 40);
-const WINDOW_MS = 10 * 60 * 1000;
-const hits = new Map();
-function rateLimited(ip) {
-  const now = Date.now();
-  const recent = (hits.get(ip) || []).filter((t) => now - t < WINDOW_MS);
-  recent.push(now);
-  hits.set(ip, recent);
-  if (hits.size > 5000) for (const [k, v] of hits) if (!v.some((t) => now - t < WINDOW_MS)) hits.delete(k);
-  return recent.length > LIMIT;
+const SOCIAL_FILE = process.env.SOCIAL_FILE || path.join(here, 'data', 'social.json');
+const REPORTS_FILE = process.env.REPORTS_FILE || path.join(here, 'data', 'reports.jsonl');
+
+// Requests per client address per 10 minutes
+function limiter(max) {
+  const WINDOW_MS = 10 * 60 * 1000;
+  const hits = new Map();
+  return (ip) => {
+    const now = Date.now();
+    const recent = (hits.get(ip) || []).filter((t) => now - t < WINDOW_MS);
+    recent.push(now);
+    hits.set(ip, recent);
+    if (hits.size > 5000) for (const [k, v] of hits) if (!v.some((t) => now - t < WINDOW_MS)) hits.delete(k);
+    return recent.length > max;
+  };
 }
+const limited = {
+  tutor: limiter(Number(process.env.TUTOR_RATE_LIMIT || 40)),
+  social: limiter(Number(process.env.SOCIAL_RATE_LIMIT || 120)),
+  report: limiter(Number(process.env.REPORTS_RATE_LIMIT || 30)),
+};
+
 // Created on first use: reads ANTHROPIC_API_KEY (or an `ant auth login` profile)
 let client = null;
-// The SDK does not throw when it is created without credentials; it fails on the first request,
-// with this message. Treat that as 'no credentials' so the app gets a clear instruction.
-const noCredentials = (err) => /Could not resolve authentication method/i.test(err?.message || '');
-function getClient() {
-  if (!client) client = new Anthropic();
-  return client;
-}
+const getClient = () => (client ||= new Anthropic());
 
-const LANGS = {
-  es: 'Spanish (Spain)', fr: 'French', ja: 'Japanese', de: 'German', ko: 'Korean',
-  zh: 'Mandarin Chinese (simplified characters)', it: 'Italian', hi: 'Hindi (Devanagari script)', pt: 'European Portuguese', nl: 'Dutch',
-  ru: 'Russian', ar: 'Modern Standard Arabic (no vowel marks)', tr: 'Turkish', id: 'Indonesian', sv: 'Swedish', pl: 'Polish',
-};
-
-// How to romanize the languages that don't use Latin letters
-const ROMAN_STYLE = {
-  ja: 'Hepburn romaji with long vowels written out (koohii, ohayou) and particles as said (wa, o)',
-  zh: 'Hanyu Pinyin with tone marks',
-  ko: 'Revised Romanization of Korean',
-  hi: 'simple everyday romanization without diacritics (aap kaise hain?)',
-  ru: 'simple Latin transliteration without accents (Kak dela?)',
-  ar: 'simple romanization with doubled vowels for long sounds (kayfa haaluk?)',
-};
-
-// The shape every tutor turn comes back in
-const SCHEMA = {
-  type: 'object',
-  additionalProperties: false,
-  required: ['reply', 'reply_en', 'reply_roman', 'correction', 'suggestions', 'done'],
-  properties: {
-    reply: { type: 'string', description: 'Your next line in the target language. One or two short sentences.' },
-    reply_en: { type: 'string', description: 'English translation of reply.' },
-    reply_roman: { type: 'string', description: 'Pronunciation guide for reply in Latin letters (see instructions). Empty for Latin-script languages.' },
-    correction: {
-      type: 'object',
-      additionalProperties: false,
-      required: ['needed', 'fixed', 'fixed_en', 'note'],
-      properties: {
-        needed: { type: 'boolean', description: "True only if the learner's last message had a real mistake." },
-        fixed: { type: 'string', description: "The learner's last message, corrected. Empty if not needed." },
-        fixed_en: { type: 'string', description: 'Short, natural English translation of correction.fixed. Empty if not needed.' },
-        note: { type: 'string', description: 'A short, kind explanation in English. Empty if not needed.' },
-      },
-    },
-    suggestions: {
-      type: 'array',
-      description: '2-3 short things the learner could say next, in the target language.',
-      items: {
-        type: 'object', additionalProperties: false, required: ['text', 'en', 'roman'],
-        properties: { text: { type: 'string' }, en: { type: 'string' }, roman: { type: 'string', description: 'Pronunciation guide, or empty for Latin-script languages.' } },
-      },
-    },
-    done: { type: 'boolean', description: 'True when the scene goal is reached and you have said goodbye.' },
-  },
-};
-
-function systemPrompt({ lang, scene, unit, gender, free }) {
-  const topic = String(scene.setup).replace(/\s+/g, ' ').slice(0, 80); // free chat: the learner picks this, so keep it short
-  const intro = free
-    ? `You are a warm, patient ${LANGS[lang]} conversation partner chatting with a beginner learner (about CEFR A1 to A2, unit ${unit + 1} of a beginner course). This is an open, friendly chat, not a scripted role-play.
-
-The learner wants to talk about: ${topic}. If that is not a suitable topic for a language lesson, chat about everyday life instead.
-`
-    : `You are a warm, patient ${LANGS[lang]} tutor running a short role-play with a beginner learner (about CEFR A1, unit ${unit + 1} of a beginner course).
-
-Scene: ${scene.title}. ${scene.setup}
-`;
-  return `${intro}${gender === 'female' || gender === 'male' ? `The learner is ${gender}. When you suggest or correct what the learner says, use the forms a ${gender} speaker would use (this matters in languages like Hindi, French, Portuguese, Korean, Russian, Polish and Arabic).` : "The learner has not given a gender; when the learner's words need a gendered form, use the masculine form and do not correct their choice of gender."}
-${free ? 'Chat as yourself, a friendly local.' : 'You play the other person in the scene. Stay in character.'}
-
-How to reply:
-- Write "reply" only in ${LANGS[lang]}, using simple, common words and short sentences a beginner can read. Ask one question at a time to keep the conversation going.
-- Give an English translation in "reply_en".
-- ${ROMAN_STYLE[lang] ? `Give a pronunciation guide in "reply_roman" and in each suggestion's "roman": ${ROMAN_STYLE[lang]}.` : 'Leave "reply_roman" and each suggestion\'s "roman" empty.'}${lang === 'ja' ? ' Write Japanese in hiragana and katakana only, with a space between words, because the learner is a beginner.' : ''}
-- Look at the learner's last message. If it has a real mistake (wrong word, grammar, or it was written in English), set correction.needed to true, put a corrected ${LANGS[lang]} version in correction.fixed, and explain briefly and kindly in English in correction.note. Ignore missing accents, capital letters and punctuation. If it is fine, set needed to false and leave fixed and note empty.
-- If the learner writes in English, understand them, gently show how to say it in ${LANGS[lang]} as a correction, and carry on.
-- Offer 2-3 short suggestions the learner could say next.
-${free ? '- This is an open chat: keep it going naturally, never say goodbye unless the learner does, and always set done to false.' : '- After about six exchanges, or once the scene goal is met, wrap up kindly, say goodbye, and set done to true.'}`;
-}
-
-async function tutorTurn({ lang, scene, unit, gender, messages, free }) {
-  const history = messages.map((m) => ({ role: m.role === 'tutor' ? 'assistant' : 'user', content: m.text }));
-  if (!history.length || history[0].role !== 'user') history.unshift({ role: 'user', content: '(Start the role-play: greet me and open the scene.)' });
-
-  const response = await getClient().beta.messages.create({
-    model: MODEL,
-    max_tokens: 2000,
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default', // if the model declines, the API retries on a fallback model in the same call
-    output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
-    system: systemPrompt({ lang, scene, unit, gender, free }),
-    messages: history,
-  });
-
-  if (response.stop_reason === 'refusal') {
-    return { reply: '…', reply_en: "Let's get back to the scene.", correction: { needed: false, fixed: '', note: '' }, suggestions: [], done: false };
+// The league lives in memory and is saved to a JSON file after every change
+let social = null;
+function getSocial() {
+  if (!social) {
+    let db = { players: {}, codes: {} };
+    try { db = JSON.parse(fs.readFileSync(SOCIAL_FILE, 'utf8')); } catch {}
+    social = createSocial(db);
   }
-  const text = response.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
-  return JSON.parse(text);
+  return social;
+}
+function saveSocial() {
+  fs.mkdirSync(path.dirname(SOCIAL_FILE), { recursive: true });
+  fs.writeFileSync(`${SOCIAL_FILE}.tmp`, JSON.stringify(social.db));
+  fs.renameSync(`${SOCIAL_FILE}.tmp`, SOCIAL_FILE);
 }
 
 function send(res, status, body) {
@@ -141,46 +73,70 @@ function send(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
-const server = http.createServer((req, res) => {
+// Reads a JSON body of at most `max` characters. Resolves to undefined if it is not valid JSON.
+function readJSON(req, max) {
+  return new Promise((resolve) => {
+    let raw = '';
+    req.on('data', (c) => {
+      raw += c;
+      if (raw.length > max) req.destroy();
+    });
+    req.on('end', () => {
+      try { resolve(JSON.parse(raw || '{}')); } catch { resolve(undefined); }
+    });
+  });
+}
+
+const server = http.createServer(async (req, res) => {
   if (req.method === 'OPTIONS') return send(res, 204, {});
   if (req.method === 'GET' && req.url === '/health') return send(res, 200, { ok: true, model: MODEL });
-  // Friends and weekly leagues (see social.mjs)
-  if (req.method === 'POST' && req.url.startsWith('/social/')) {
-    if (TOKEN && req.headers.authorization !== `Bearer ${TOKEN}`) return send(res, 401, { error: 'This server needs an access token. Add it in Settings › AI tutor server.' });
-    return handleSocial(req, res, send);
+  const route = req.method !== 'POST' ? null
+    : req.url === '/tutor' ? 'tutor' : req.url === '/report' ? 'report' : req.url.startsWith('/social/') ? 'social' : null;
+  if (!route) return send(res, 404, { error: 'Not found' });
+  if (TOKEN && req.headers.authorization !== `Bearer ${TOKEN}`) return send(res, 401, { error: TOKEN_ERROR });
+  if (limited[route](req.socket.remoteAddress || 'unknown')) {
+    return send(res, 429, { error: route === 'tutor' ? 'Too many tutor messages. Wait a few minutes and try again.' : 'Too many requests. Wait a few minutes and try again.' });
   }
-  // Content error reports from the lesson screen (see reports.mjs)
-  if (req.method === 'POST' && req.url === '/report') {
-    if (TOKEN && req.headers.authorization !== `Bearer ${TOKEN}`) return send(res, 401, { error: 'This server needs an access token. Add it in Settings › AI tutor server.' });
-    return handleReport(req, res, send);
-  }
-  if (req.method !== 'POST' || req.url !== '/tutor') return send(res, 404, { error: 'Not found' });
-  if (TOKEN && req.headers.authorization !== `Bearer ${TOKEN}`) return send(res, 401, { error: 'This tutor server needs an access token. Add it in Settings › AI tutor server.' });
-  if (rateLimited(req.socket.remoteAddress || 'unknown')) return send(res, 429, { error: 'Too many tutor messages. Wait a few minutes and try again.' });
+  const body = await readJSON(req, route === 'tutor' ? 100_000 : 10_000);
+  if (body === undefined) return send(res, 400, { error: 'Invalid JSON' });
 
-  let raw = '';
-  req.on('data', (c) => {
-    raw += c;
-    if (raw.length > 100_000) req.destroy();
-  });
-  req.on('end', async () => {
-    let body;
-    try { body = JSON.parse(raw); } catch { return send(res, 400, { error: 'Invalid JSON' }); }
-    const { lang, scene, unit = 0, gender = 'unspecified', messages = [], free = false } = body || {};
-    if (!LANGS[lang] || !scene?.title || !Array.isArray(messages) || messages.length > 40) return send(res, 400, { error: 'Bad request' });
-    const clean = messages.map((m) => ({ role: m.role === 'tutor' ? 'tutor' : 'learner', text: String(m.text || '').slice(0, 500) }));
+  // Friends and weekly leagues (see social.mjs)
+  if (route === 'social') {
     try {
-      send(res, 200, await tutorTurn({ lang, scene: { title: String(scene.title), setup: String(scene.setup || '') }, unit: Number(unit) || 0, gender: ['female', 'male'].includes(gender) ? gender : 'unspecified', messages: clean, free: free === true }));
+      const out = runSocial(getSocial(), req.url.slice('/social/'.length), body);
+      saveSocial();
+      return send(res, 200, out);
     } catch (err) {
-      if (noCredentials(err)) return send(res, 500, { error: 'The tutor server has no Anthropic credentials. Set ANTHROPIC_API_KEY and restart it.' });
-      if (err instanceof Anthropic.AuthenticationError) return send(res, 500, { error: 'The server has no valid ANTHROPIC_API_KEY.' });
-      if (err instanceof Anthropic.RateLimitError) return send(res, 429, { error: 'The tutor is busy. Try again in a moment.' });
-      if (err instanceof Anthropic.APIError) return send(res, 502, { error: `Claude API error ${err.status}` });
-      if (err instanceof SyntaxError) return send(res, 502, { error: 'The tutor reply could not be read. Try again.' });
+      if (err instanceof SocialError) return send(res, err.status, { error: err.message });
       console.error(err);
-      send(res, 500, { error: `Tutor server error: ${err.message}` });
+      return send(res, 500, { error: 'Social server error' });
     }
-  });
+  }
+
+  // Content error reports from the lesson screen (see reports.mjs)
+  if (route === 'report') {
+    const r = cleanReport(body);
+    if (!r) return send(res, 400, { error: 'Bad report' });
+    try {
+      fs.mkdirSync(path.dirname(REPORTS_FILE), { recursive: true });
+      fs.appendFileSync(REPORTS_FILE, `${JSON.stringify(r)}\n`);
+    } catch (err) {
+      console.error(err);
+      return send(res, 500, { error: 'Could not save the report' });
+    }
+    return send(res, 200, { ok: true });
+  }
+
+  const args = parseTutorRequest(body);
+  if (!args) return send(res, 400, { error: 'Bad request' });
+  try {
+    send(res, 200, await tutorTurn(getClient(), MODEL, args));
+  } catch (err) {
+    const known = tutorError(err);
+    if (known) return send(res, known[0], { error: known[1] });
+    console.error(err);
+    send(res, 500, { error: `Tutor server error: ${err.message}` });
+  }
 });
 
 server.listen(PORT, '0.0.0.0', () => {
