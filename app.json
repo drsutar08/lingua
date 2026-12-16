@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Lingua",
+    "name": "Bolchal",
     "slug": "lingua",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -10,15 +10,15 @@
     "backgroundColor": "#F6F4FE",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.example.lingua",
+      "bundleIdentifier": "com.drsutar.bolchal",
       "icon": "./assets/icon.png",
       "infoPlist": {
-        "NSSpeechRecognitionUsageDescription": "Lingua turns your speech into text to score your pronunciation.",
-        "NSMicrophoneUsageDescription": "Lingua uses the microphone so you can practise speaking and get a pronunciation score."
+        "NSSpeechRecognitionUsageDescription": "Bolchal turns your speech into text to score your pronunciation.",
+        "NSMicrophoneUsageDescription": "Bolchal uses the microphone so you can practise speaking and get a pronunciation score."
       }
     },
     "android": {
-      "package": "com.example.lingua",
+      "package": "com.drsutar.bolchal",
       "edgeToEdgeEnabled": true,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
@@ -52,8 +52,8 @@
       [
         "expo-speech-recognition",
         {
-          "microphonePermission": "Lingua uses the microphone so you can practise speaking and get a pronunciation score.",
-          "speechRecognitionPermission": "Lingua turns your speech into text to score your pronunciation.",
+          "microphonePermission": "Bolchal uses the microphone so you can practise speaking and get a pronunciation score.",
+          "speechRecognitionPermission": "Bolchal turns your speech into text to score your pronunciation.",
           "androidSpeechServicePackages": [
             "com.google.android.googlequicksearchbox"
           ]

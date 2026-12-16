@@ -1,4 +1,4 @@
-// Lingua friends and weekly leagues.
+// Bolchal friends and weekly leagues.
 //
 // A small social service that runs inside the tutor server (same port). Players join with a display name,
 // share a friend code, and see a weekly XP ranking of themselves and their friends. Finishing a week in

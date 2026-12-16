@@ -110,7 +110,7 @@ export default function AuthScreen() {
             <Globe size={24} color="#fff" width={1.7} />
           </LinearGradient>
           <View>
-            <Txt w="xb" size={21}>Lingua</Txt>
+            <Txt w="xb" size={21}>Bolchal</Txt>
             <Txt size={11.5} color={T.muted}>Learn. Speak. Connect.</Txt>
           </View>
         </View>
@@ -168,7 +168,7 @@ export default function AuthScreen() {
         ) : null}
 
         <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 'auto', paddingTop: 6 }}>
-          <Txt size={14} color={T.muted}>{signup ? 'Already have an account?' : 'New to Lingua?'}</Txt>
+          <Txt size={14} color={T.muted}>{signup ? 'Already have an account?' : 'New to Bolchal?'}</Txt>
           <Pressable onPress={switchMode} hitSlop={8} accessibilityRole="button">
             <Txt w="b" size={14} color={T.accent}>{signup ? 'Log in' : 'Sign up'}</Txt>
           </Pressable>

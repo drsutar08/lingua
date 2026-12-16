@@ -48,7 +48,7 @@ export default function Splash({ onDone }) {
         </Animated.View>
 
         <Animated.View style={{ alignItems: 'center', opacity: text, transform: [{ translateY: rise }], marginTop: 26 }}>
-          <Txt w="xb" size={38} color="#fff" style={{ letterSpacing: -0.5 }}>Lingua</Txt>
+          <Txt w="xb" size={38} color="#fff" style={{ letterSpacing: -0.5 }}>Bolchal</Txt>
           <Txt w="m" size={15} color="rgba(255,255,255,0.85)" style={{ marginTop: 4 }}>Learn. Speak. Connect.</Txt>
         </Animated.View>
       </LinearGradient>

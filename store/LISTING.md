@@ -1,6 +1,6 @@
 # App store listing (draft)
 
-**Name:** Lingua: Learn Languages
+**Name:** Bolchal: Speak Any Language
 **Subtitle (iOS, 30 chars):** Learn. Speak. Connect.
 **Short description (Google Play, 80 chars):** Fun bite-size lessons, speaking practice with scores, and an AI tutor in 10 languages.
 
@@ -36,7 +36,7 @@ language,learn spanish,french,japanese,korean,vocabulary,pronunciation,speaking,
 
 ## Before you submit
 
-- [ ] Replace `com.example.lingua` in `app.json` with your own bundle ID / package name.
+- [x] Package name and bundle ID set to `com.drsutar.bolchal` in `app.json`.
 - [ ] Host `store/PRIVACY.md` at a public URL and add it to both stores.
 - [ ] App Privacy (iOS) / Data safety (Play): declare microphone + speech recognition use, and the AI tutor if you ship it (user content sent to a third party).
 - [ ] If the AI tutor ships, host `server/` somewhere public (with rate limits) and set `EXPO_PUBLIC_TUTOR_URL` for the build.

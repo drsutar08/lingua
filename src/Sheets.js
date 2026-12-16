@@ -546,7 +546,7 @@ function League({ onClose }) {
     setSocial(null); setData(null); setConfirmLeave(false); setBusy(false);
   };
   const share = async () => {
-    const msg = `Join my Lingua league! My friend code is ${me.code}`;
+    const msg = `Join my Bolchal league! My friend code is ${me.code}`;
     if (Platform.OS === 'web') {
       try { await navigator.clipboard.writeText(me.code); ui.toast('Friend code copied'); } catch { ui.toast(msg, 4000); }
     } else { Share.share({ message: msg }).catch(() => {}); }

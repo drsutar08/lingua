@@ -1,4 +1,4 @@
-# Lingua
+# Bolchal
 
 A React Native (Expo SDK 54) language-learning app for iOS, Android and the web: 16 languages (Spanish, French, Japanese, German, Korean, Chinese, Italian, Hindi, Portuguese, Dutch, Russian, Arabic, Turkish, Indonesian, Swedish, Polish), 12 units each (36 lessons), a learning path, spaced review, pronunciation scoring, an AI conversation tutor, daily quests, streaks and achievements. Light mode by default, with dark mode.
 

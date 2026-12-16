@@ -67,7 +67,7 @@ export default function Onboarding({ onDone }) {
           <LinearGradient colors={[T.accent2, T.accent]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.logo}>
             <Globe size={22} color="#fff" width={1.7} />
           </LinearGradient>
-          <Txt w="xb" size={20}>Lingua</Txt>
+          <Txt w="xb" size={20}>Bolchal</Txt>
         </View>
         {!last ? (
           <Pressable onPress={onDone} hitSlop={12} accessibilityRole="button">

@@ -1,4 +1,4 @@
-# Lingua AI tutor server
+# Bolchal AI tutor server
 
 Conversation practice in the app sends the role-play to this small server, which asks Claude (`claude-opus-5-5`) for the tutor's next line, a translation, a gentle correction of your last message, and reply suggestions. Your Anthropic API key stays here and never ships inside the app.
 

@@ -1,4 +1,4 @@
-// Lingua AI tutor server.
+// Bolchal AI tutor server.
 // The app sends the role-play conversation here; this server calls Claude with your API key,
 // so the key never ships inside the app.
 //
@@ -184,7 +184,7 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`Lingua tutor listening on http://0.0.0.0:${PORT} (model ${MODEL})`);
+  console.log(`Bolchal tutor listening on http://0.0.0.0:${PORT} (model ${MODEL})`);
   console.log(TOKEN ? 'Access token required (TUTOR_TOKEN is set).' : 'No access token set. Set TUTOR_TOKEN before exposing this server beyond your network.');
   if (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) console.log('Note: ANTHROPIC_API_KEY is not set. Set it (or run "ant auth login") or tutor requests will fail.');
 });

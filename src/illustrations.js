@@ -1,7 +1,7 @@
 import React from 'react';
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
-// Lingua mascots: shaded vector characters (viewBox 200 x 230)
+// Bolchal mascots: shaded vector characters (viewBox 200 x 230)
 export function Girl({ size = 130 }) {
   return (
     <Svg width={size} height={(size * 230) / 200} viewBox="0 0 200 230">
@@ -165,7 +165,7 @@ export function Boy({ size = 120 }) {
   );
 }
 
-// Lingua globe mark (same geometry as the app icon)
+// Bolchal globe mark (same geometry as the app icon)
 export function Globe({ size = 28, color = '#fff', width = 1.5 }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
