@@ -1,4 +1,5 @@
 import { FEMININE, JA_KANJI, LANGS, ROWS, UNITS, WORDS } from './content';
+import { sentenceReviewItem } from './game';
 
 // Word forms follow the learner's grammatical gender (set from the store before building lessons)
 let GENDER = 'm';
@@ -179,6 +180,7 @@ export function buildReview(cards) {
     const lang = LANGS[c.lang];
     const mode = k % 3;
     const base = { card: c.key, lang: c.lang, word: [c.w, c.m] };
+    if (c.sentence) return sentenceReviewItem(c, ENGLISH_POOL, shuffle); // a corrected sentence from a tutor chat
     if (mode === 1) return { ...base, t: 'type', prompt: c.w, answer: c.m };
     if (mode === 2 && lang.latin && !c.w.includes(' ')) return { ...base, t: 'dictate', text: c.w, meaning: c.m };
     const ans = cap(c.m);

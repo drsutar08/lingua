@@ -46,6 +46,7 @@ You can change your password and delete your account (with all its progress) und
 - **Grammar tips:** one short tip with an example per unit and language (192 in all). Each tip opens the unit's Learn lesson and is also available from the Tip button on the learning path.
 - **Word forms by gender:** setup asks how to address the learner, so Hindi, French, Portuguese and Korean teach the right forms (changeable in Settings).
 - **AI conversation practice:** role-play scenes (one per unit) with a Claude-powered tutor that replies in the language, translates, corrects you gently and suggests replies. Needs the tutor server; see below.
+- **Save corrections for review:** when the tutor corrects a message, tap Save for review to keep the corrected sentence. It comes back in spaced review as a build-the-sentence exercise (translate it by tapping English word tiles).
 - **Free chat:** an open conversation on a topic you pick or type (Practice → Conversations). No script and no ending; the tutor keeps to words you know. The first four messages earn a small XP reward once per chat.
 
 **Motivation**

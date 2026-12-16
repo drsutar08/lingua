@@ -66,10 +66,11 @@ const SCHEMA = {
     correction: {
       type: 'object',
       additionalProperties: false,
-      required: ['needed', 'fixed', 'note'],
+      required: ['needed', 'fixed', 'fixed_en', 'note'],
       properties: {
         needed: { type: 'boolean', description: "True only if the learner's last message had a real mistake." },
         fixed: { type: 'string', description: "The learner's last message, corrected. Empty if not needed." },
+        fixed_en: { type: 'string', description: 'Short, natural English translation of correction.fixed. Empty if not needed.' },
         note: { type: 'string', description: 'A short, kind explanation in English. Empty if not needed.' },
       },
     },

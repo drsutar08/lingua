@@ -8,6 +8,7 @@ import { LANGS } from './data';
 import { canScore, listen } from './pronounce';
 import { usePrefs } from './prefs';
 import { useStore, useUI } from './store';
+import { MAX_SENTENCE, MAX_SENTENCE_WORDS, cardKey } from './game';
 import { fx } from './fx';
 import { hasVoice, missingVoiceText } from './voices';
 import { GUIDE_LANGS } from './guides';
@@ -32,12 +33,15 @@ async function askTutor(url, payload, token) {
   }
 }
 
+// A correction can be saved as a review card when it has an English translation short enough to build from tiles
+const canSave = (c) => !!(c.fixed && c.fixed_en && c.fixed.length <= MAX_SENTENCE && c.fixed_en.length <= MAX_SENTENCE && c.fixed_en.split(' ').length <= MAX_SENTENCE_WORDS);
+
 // AI role-play conversation with gentle corrections
 export default function TutorScreen({ id, scene, onClose }) {
   const T = useT();
   const insets = useSafeAreaInsets();
   const { prefs } = usePrefs();
-  const { S, finishLesson } = useStore();
+  const { S, finishLesson, addWord } = useStore();
   const ui = useUI();
   const L = LANGS[id];
   const url = tutorUrl(prefs);
@@ -68,7 +72,7 @@ export default function TutorScreen({ id, scene, onClose }) {
       const next = [...history];
       // Attach the correction to the learner's last message
       if (r.correction?.needed && next.length && next[next.length - 1].role === 'learner') {
-        next[next.length - 1] = { ...next[next.length - 1], correction: { fixed: r.correction.fixed, note: r.correction.note } };
+        next[next.length - 1] = { ...next[next.length - 1], correction: { fixed: r.correction.fixed, fixed_en: r.correction.fixed_en || '', note: r.correction.note } };
       }
       next.push({ role: 'tutor', text: r.reply, en: r.reply_en, roman: r.reply_roman });
       setMsgs(next);
@@ -162,6 +166,14 @@ export default function TutorScreen({ id, scene, onClose }) {
               <View style={{ backgroundColor: T.yellowSoft, borderRadius: 12, padding: 10, gap: 2 }} accessibilityLabel={`Correction: ${m.correction.fixed}. ${m.correction.note}`}>
                 <Txt w="b" size={13}>✏️ {m.correction.fixed}</Txt>
                 <Txt size={12} color={T.muted}>{m.correction.note}</Txt>
+                {canSave(m.correction) ? (
+                  S.srs[cardKey(id, m.correction.fixed)] ? <Txt size={12} w="sb" color={T.good}>Saved for review ✓</Txt> : (
+                    <Pressable onPress={() => { addWord(id, m.correction.fixed, m.correction.fixed_en, { sentence: true }); ui.toast('Saved. You will practise it in review'); }}
+                      accessibilityRole="button" accessibilityLabel={`Save the corrected sentence for review: ${m.correction.fixed}`} style={{ alignSelf: 'flex-start', paddingVertical: 4 }}>
+                      <Txt size={12.5} w="sb" color={T.accent} style={{ textDecorationLine: 'underline' }}>Save for review</Txt>
+                    </Pressable>
+                  )
+                ) : null}
               </View>
             ) : null}
           </View>

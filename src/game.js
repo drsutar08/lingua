@@ -203,19 +203,33 @@ export function addCard(s, lang, w, m) {
 
 export const MAX_WORD = 40;
 export const MAX_MEANING = 60;
+export const MAX_SENTENCE = 120; // a corrected sentence saved from a tutor chat
+export const MAX_SENTENCE_WORDS = 12; // so it fits on the word tiles of a build-the-sentence exercise
 
 // A learner's own word: goes into the vocabulary list and the review queue, due right away.
 // It does not count toward the daily word goal or the word achievements (those are for course words).
 // Returns 'added', 'exists' or 'invalid'.
-export function addCustomWord(s, lang, word, meaning) {
+export function addCustomWord(s, lang, word, meaning, { sentence = false } = {}) {
   const w = String(word || '').trim().replace(/\s+/g, ' ');
   const m = String(meaning || '').trim().replace(/\s+/g, ' ');
-  if (!w || !m || w.length > MAX_WORD || m.length > MAX_MEANING) return 'invalid';
+  if (!w || !m) return 'invalid';
+  if (sentence ? w.length > MAX_SENTENCE || m.length > MAX_SENTENCE || m.split(' ').length > MAX_SENTENCE_WORDS : w.length > MAX_WORD || m.length > MAX_MEANING) return 'invalid';
   if (!addCard(s, lang, w, m)) return 'exists';
   s.srs[cardKey(lang, w)].custom = true;
+  if (sentence) s.srs[cardKey(lang, w)].sentence = true;
   s.srs[cardKey(lang, w)].due = Date.now();
   s.vocab.unshift([w, m]);
   return 'added';
+}
+
+// A saved sentence comes back in review as a build-the-sentence exercise: translate it by building the
+// English from word tiles, plus two extra tiles that are not in the answer. `pool` is a list of English
+// words to take the extras from, and `shuffle` mixes it.
+export function sentenceReviewItem(c, pool, shuffle) {
+  const answer = c.m.split(' ').filter(Boolean);
+  const clean = (w) => w.toLowerCase().replace(/[.?!,]/g, '');
+  const extra = shuffle(pool.map((e) => e.toLowerCase()).filter((e) => !answer.some((a) => clean(a) === e))).slice(0, 2);
+  return { card: c.key, lang: c.lang, word: [c.w, c.m], t: 'build', prompt: c.w, answer, extra };
 }
 
 // Remove a word the learner added. Course words are never removed.
