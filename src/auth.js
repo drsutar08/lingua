@@ -7,6 +7,9 @@ import { freshState, seed } from './data';
 // Swap signIn / signUp for calls to your backend (Firebase, Supabase, your own API) when you add one.
 
 export const DEMO = { name: 'Alex Johnson', email: 'demo@lingua.app', password: 'Lingua@123' };
+// The demo account exists only in development and in builds made with EXPO_PUBLIC_DEMO=1 (the preview profile),
+// never in a production build.
+export const DEMO_ENABLED = (typeof __DEV__ !== 'undefined' && __DEV__) || process.env.EXPO_PUBLIC_DEMO === '1';
 
 const K = {
   accounts: 'lingua-accounts',
@@ -39,8 +42,14 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     (async () => {
       let accounts = (await readJSON(K.accounts)) || {};
+      if (!DEMO_ENABLED && accounts[DEMO.email]) {
+        // A production build removes a demo account left over from a test build, since its password is public
+        delete accounts[DEMO.email];
+        await AsyncStorage.setItem(K.accounts, JSON.stringify(accounts));
+        await AsyncStorage.removeItem(dataKey(DEMO.email));
+      }
       // Create the demo account the first time the app runs
-      if (!accounts[DEMO.email]) {
+      if (DEMO_ENABLED && !accounts[DEMO.email]) {
         accounts[DEMO.email] = await makeAccount(DEMO.name, DEMO.email, DEMO.password);
         await AsyncStorage.setItem(K.accounts, JSON.stringify(accounts));
         if (!(await AsyncStorage.getItem(dataKey(DEMO.email)))) {

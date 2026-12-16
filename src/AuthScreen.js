@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconButton, Txt } from './components';
 import { Icon } from './icons';
 import { Girl, Globe } from './illustrations';
-import { DEMO, useAuth, validEmail } from './auth';
+import { DEMO, DEMO_ENABLED, useAuth, validEmail } from './auth';
 import { F, shadow, useT } from './theme';
 
 function Field({ icon, label, value, onChangeText, secure, error, inputRef, ...p }) {
@@ -153,7 +153,7 @@ export default function AuthScreen() {
           </LinearGradient>
         </Pressable>
 
-        {!signup ? (
+        {!signup && DEMO_ENABLED ? (
           <Pressable onPress={useDemo} accessibilityRole="button"
             style={({ pressed }) => [{ backgroundColor: T.surface, borderRadius: 16, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1.5, borderColor: T.accentSoft }, !T.dark && shadow, pressed && { opacity: 0.85 }]}>
             <View style={{ width: 36, height: 36, borderRadius: 11, backgroundColor: T.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
